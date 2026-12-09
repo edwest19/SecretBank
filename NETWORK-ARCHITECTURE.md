@@ -1,6 +1,6 @@
 # Banking network configurations
 
-The selected plan is to use the **Netgear WNDR4300v2 with stock firmware for now**, then replace it with a Netgate firewall for the banking network. These are planned configurations, **not a verified deployment**: inspect the actual wiring, modes, firmware, and rules before relying on them.
+The selected plan is to use the **Netgear WNDR4300v2 with stock firmware for now**, with both the Dell monitor and the vault on its LAN, then replace it with a Netgate firewall. These are planned configurations, **not a verified deployment**: inspect the actual wiring, modes, firmware, and rules before relying on them.
 
 ## What zero trust means here
 
@@ -14,31 +14,32 @@ Apply the principles where practical: use a supported, patched banking device an
 Internet / ONT
     |
 Verizon CR1000A: 192.168.10.1/24
-    |-- Dell: 192.168.10.11 (general network)
     |
     +-- [WAN / Internet port] banking gateway
             [LAN port]: 192.168.20.1/24
-                    |
-                 Vault: 192.168.20.10 (wired only)
+                    |-- Vault: 192.168.20.10 (wired)
+                    +-- Dell: 192.168.20.11 (wired monitor)
 ```
 
 For the interim configuration the banking gateway is the stock Netgear router; for the future configuration it is the Netgate firewall. These are **alternatives**, not devices to install simultaneously. Addresses are examples; choose non-overlapping ranges and check the actual addresses before applying rules. If the gateway uses DHCP on WAN, reserve its WAN address on the Verizon router; reserve the vault's address on the banking gateway, not the Verizon router. Do not rely on IP or MAC addresses as authentication.
 
-Connect the Dell to a Verizon LAN port and the gateway's **WAN** port to another Verizon LAN port; connect the vault only to a gateway **LAN** port. Do not connect its LAN to the Verizon LAN, and do not use access-point/bridge mode. Disable or disconnect vault Wi-Fi and other alternate network paths. Disable wireless radios on the banking gateway if unused. The router's management interface is an access path too, not the same as forwarded traffic.
+Connect the gateway's **WAN** port to a Verizon LAN port; connect both computers to gateway **LAN** ports for the interim setup. Do not connect the gateway's LAN to the Verizon LAN, and do not use access-point/bridge mode. Disable or disconnect vault Wi-Fi and other alternate network paths. Disable wireless radios on the banking gateway if unused. The router's management interface is an access path too, not the same as forwarded traffic.
+
+**Tradeoff:** The Dell and vault share a switched LAN. Their direct traffic normally bypasses the router firewall, and a compromised Dell can attack the vault. Harden both computers and review the vault's Windows firewall rules, but do not claim full isolation. Conversely, the Dell normally sees broadcasts, multicasts and its own traffic, **not** the vault's unicast internet traffic. The [passive monitor](tools/SecretBank.LanWatch/README.md) does not change this or identify updates. Full flow visibility requires a different, explicitly designed observation point, such as a properly configured mirror/TAP or endpoint telemetry.
 
 For all choices, disable UPnP, WAN-side administration, port forwards, port triggering, and DMZ unless a specific requirement has been assessed; use strong unique administrator credentials and apply supported firmware updates. Back up configurations securely before changes. Follow the [Verizon guide](https://scache.vzw.com/content/dam/support/pdf/user_guide/cr1000a-verizon-router-user-guide.pdf) and the [WNDR4300v2 guide](https://www.downloads.netgear.com/files/GDC/WNDR4300v2/WNDR4300v2_UM_23dec2014.pdf) for exact menus. Verizon firewall maximum security can affect outbound services, and placing the gateway behind it introduces double NAT.
 
 ## 1. Interim: Netgear with stock firmware
 
-Use the common diagram in **router mode**, with the Netgear WAN connected to the Verizon LAN, the Dell on the Verizon LAN, and the vault on the Netgear LAN. Do not flash OpenWrt for this configuration. First verify the exact WNDR4300v2 support page, firmware and security-update status with NETGEAR; do not assume the WNDR4300 v1 support page describes v2. If the installed firmware is no longer receiving security updates, replace this gateway rather than treating it as a dependable long-term security boundary.
+Use the common diagram in **router mode**, with the Netgear WAN connected to the Verizon LAN and both computers on the Netgear LAN. Do not flash OpenWrt for this configuration. First verify the exact WNDR4300v2 support page, firmware and security-update status with NETGEAR; do not assume the WNDR4300 v1 support page describes v2. If the installed firmware is no longer receiving security updates, replace this gateway rather than treating it as a dependable long-term security boundary.
 
 Configure a distinct LAN subnet, disable wireless if unnecessary, turn off UPnP and remote management, and remove port forwarding, triggering and DMZ. Review the manual and interface for inbound and outbound rules, including IPv6 and access to router services. Do not assume the Verizon router can filter traffic between devices on its own LAN or that stock Netgear firmware can implement the full policy table below.
 
-**Limitation:** A separate WAN/LAN and stateful inbound filtering can reduce unsolicited connections into the vault, but NAT is not zero trust and the vault may still initiate connections to the Dell or Verizon management interface. If the stock firmware cannot explicitly block those flows or enforce IPv6, the two-way policy is **not met**. Record any gaps and use the Netgate configuration for stronger enforcement, subject to verification. No pass/fail claim should be made until the tests below are run.
+**Limitation:** WAN/LAN separation can reduce unsolicited connections from the Verizon network, but does not separate the Dell from the vault. NAT is not zero trust and the vault may still initiate connections to the Verizon management interface. If the stock firmware cannot explicitly block those flows or enforce IPv6, the two-way policy is **not met**. Record any gaps and use the Netgate configuration for stronger enforcement, subject to verification. No pass/fail claim should be made until the tests below are run.
 
 ## 2. Future: Netgate firewall
 
-Replace the Netgear in the common diagram with the Netgate: Verizon LAN to Netgate WAN, Netgate LAN to the vault, and Dell still on Verizon LAN. Use an actively maintained model with at least two Ethernet interfaces and check its actual port assignments. If using VLANs instead of separate physical ports, the switch and all intervening ports must support and correctly enforce VLAN tagging; an ordinary unmanaged switch cannot enforce VLAN separation. Before buying, check the vendor's security-update lifetime, IPv4/IPv6 firewall capabilities, rule ordering, logging, local management protections, and ability to block upstream private networks. Review the network diagram and exact port mapping against the device's documentation.
+Replace the Netgear with the Netgate: Verizon LAN to Netgate WAN and Netgate LAN to the vault. The Dell's final placement and observation method are **not yet decided**. Putting it on the vault's switched LAN preserves the exposure and visibility limitations above; for stronger separation place it on a separate enforced network and choose a suitable authorized observation point. Use an actively maintained model with at least two Ethernet interfaces and check its actual port assignments. If using VLANs instead of separate physical ports, the switch and all intervening ports must support and correctly enforce VLAN tagging; an ordinary unmanaged switch cannot enforce VLAN separation. Before buying, check the vendor's security-update lifetime, IPv4/IPv6 firewall capabilities, rule ordering, logging, local management protections, and ability to block upstream private networks. Review the network diagram and exact port mapping against the device's documentation.
 
 Configure stateful firewall rules and verify both address families:
 
@@ -61,8 +62,8 @@ Do not assume IPv4 NAT or IPv4 firewall rules cover IPv6. Enforce equivalent sep
 
 Record wiring, firmware versions, rule order, IPv4 and IPv6 addresses, profiles, and results. Test with authorization and non-sensitive traffic; maintain local recovery access. Start a temporary test listener on the vault and on the Dell, bind it to the relevant interface, and **first confirm each listener works locally**. Stop the listeners after testing. Test both families when available; Windows `Test-NetConnection` can check a chosen TCP port and address. Use real reachable addresses, not just ping, and confirm any failures in firewall logs where available.
 
-1. **General to vault:** From the Dell, attempt the vault's listener over IPv4 and IPv6. It should fail under the proposed inbound policy. Check port forwards and gateway management separately. A failure from NAT or a host firewall does not prove which layer blocked it.
-2. **Vault to general:** From the vault, attempt the Dell's reachable listener and the Verizon management interface. Both should fail if the two-way policy is actually enforced. With stock Netgear these may succeed; record that as a failure, not a pass. Confirm that the gateway itself is not able to proxy the prohibited access through DNS or another service.
+1. **Dell to vault:** From the Dell, attempt the vault's listener over IPv4 and IPv6. On the shared interim LAN, only host or switch controls can block this direct traffic; the router firewall is not in the path. Review enabled Windows inbound rules and check port forwards and gateway management separately. A failure does not prove which layer blocked it.
+2. **Vault to Dell and upstream:** From the vault, attempt the Dell's reachable listener and the Verizon management interface. On the shared LAN, Dell access may succeed; upstream access may also succeed with stock Netgear. Record these as gaps rather than passes. For future separation, test the intended blocks after placing the Dell on a separately enforced network. Confirm that the gateway itself is not able to proxy prohibited access through DNS or another service.
 3. **Infrastructure and Internet:** From the vault, verify DHCP, the chosen DNS resolver, correct time, legitimate bank sign-in/MFA and Windows and Edge security updates. Verify blocked Edge sites separately with `edge://policy`. An operational browser does not prove device-wide egress restriction.
 4. **IPv6 and bypass:** Inspect global IPv6 addresses, routes and connectivity from the vault; test direct IPv6 to the Dell if an address and route exist. Check alternate adapters, VPNs and tunnels and review both gateways' IPv6 rules. If IPv6 is intentionally unavailable, record evidence that global IPv6 traffic cannot route, not merely that the IPv4 test passed.
 5. **Maintenance:** Recheck after firmware updates, changed rules or topology. Periodically review logs and alerts, test recovery access, and monitor the gateway's and operating system's update support.

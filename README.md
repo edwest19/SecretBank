@@ -8,7 +8,7 @@ A practical, defense-in-depth guide for a dedicated home banking computer using 
 
 The Netgear is a **WNDR4300v2 router**, not an unmanaged switch. Its current cabling, operating mode, firmware and firewall rules must be verified; if both computers are connected to the same LAN, traffic between them can bypass the router's firewall. A router in access-point mode does not provide the intended routed separation.
 
-The planned interim setup uses the **WNDR4300v2 with stock firmware** as a separate router for the banking computer; the Dell remains on the Verizon network. The planned upgrade replaces the Netgear in that role with a **Netgate firewall**. See [both configurations](NETWORK-ARCHITECTURE.md) for wiring, limitations, intended firewall policies, and verification. Neither configuration has been confirmed deployed or tested.
+The planned interim setup uses the **WNDR4300v2 with stock firmware** as a separate router for the banking computer and the Dell, which will monitor traffic visible to it. Sharing the LAN increases the vault's exposure to the Dell and does not make the Lenovo's unicast traffic visible to it. The planned upgrade replaces the Netgear in that role with a **Netgate firewall**; its final monitoring topology and rules remain to be decided. See [both configurations](NETWORK-ARCHITECTURE.md) for wiring, limitations, intended firewall policies, and verification. Neither configuration has been confirmed deployed or tested.
 
 ## Before you begin
 
@@ -25,7 +25,20 @@ Connect by Ethernet and open the router's **current** local management address; 
 2. Under **Advanced > Network Settings > Network Connections > Network (Home/Office) > Settings**, set the LAN address to `192.168.10.1` with mask `255.255.255.0` if it does not conflict with your other networks. Configure a compatible DHCP pool, for example `192.168.10.10`–`192.168.10.50`. Reconnect and use `https://192.168.10.1`. Changing the subnet reduces address conflicts; it does not isolate the computers.
 3. If this is a wired-only installation, disable all Wi-Fi radios, guest and IoT networks, and WPS in the router interface. Verify the settings and scan for the router's networks from another device; a status LED alone is not proof that every radio is off. Disable Wi-Fi on the vault computer as well.
 4. Disable UPnP. Remove unused port forwarding and port triggering rules and disable any DMZ host. Keep the IPv4 and IPv6 firewalls enabled. The CR1000A's **Maximum Security** setting can restrict outbound services; review its allowed services and test bank access, DNS, time synchronization, and security updates before relying on it. Do not weaken protections silently to make a site work.
-5. In the segmented designs, the Dell and the vault gateway's WAN are on the Verizon LAN; the vault itself is on a different subnet behind that gateway. Optionally reserve addresses for the Dell and the gateway's WAN, not for the vault's downstream address. Use `getmac /v` to identify Ethernet adapters. Router access controls can reduce accidental access if supported, but MAC/IP filters are not a security boundary and may not control switch-local or IPv6 traffic.
+5. In the interim design, the Dell and vault are on the Netgear LAN, downstream of the Verizon LAN. Optionally reserve the gateway's WAN address on Verizon and the computers' addresses on the Netgear, not on Verizon. Use `getmac /v` to identify Ethernet adapters. Router access controls can reduce accidental access if supported, but MAC/IP filters are not a security boundary and may not control switch-local or IPv6 traffic.
+
+## Computer names and LAN monitoring
+
+[`Rename-SecretBankComputer.ps1`](Rename-SecretBankComputer.ps1) renames **only the local standalone Windows computer**. In an elevated PowerShell window, preview first, then run separately on each computer using distinct names:
+
+```powershell
+.\Rename-SecretBankComputer.ps1 -NewName BANK-VAULT -WhatIf
+.\Rename-SecretBankComputer.ps1 -NewName BANK-VAULT
+```
+
+For the Dell, repeat with `BANK-MONITOR` instead. Review the confirmation; restart each machine manually to apply the change. Names must be 1–15 ASCII letters, digits or interior hyphens, include a letter, and be unique on the network. A rename can disrupt shares or remote access. The script refuses domain-joined computers and does not configure networking.
+
+[`SecretBank.LanWatch`](tools/SecretBank.LanWatch/README.md) is a Windows .NET console tool for **passive, operator-started** metadata observation on the Dell. It does not scan or decode packet contents, and it cannot identify Windows or Edge updates or see all Lenovo traffic. The guide explains installation, privacy, and its visibility limits.
 
 ## 2. Harden the banking computer
 
