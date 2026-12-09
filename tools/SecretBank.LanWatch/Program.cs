@@ -11,8 +11,9 @@ internal static class Program
     private const string Usage = """
         SecretBank.LanWatch (Windows and Npcap required)
           --list
-          --interface "<Npcap device name>" [--seconds 1..3600]
-        Captures only while running; Ctrl+C stops it. Metadata goes to the console.
+          --interface "<Npcap device name>" [--seconds 1..3600] [--output-dir "<dedicated directory>"]
+          --purge "<dedicated directory>"
+        Captures only while running; Ctrl+C stops it. With --output-dir, metadata is saved locally.
         """;
 
     private static int Main(string[] args)
@@ -24,19 +25,29 @@ internal static class Program
         }
 
         bool list = args.Length == 1 && args[0] == "--list";
+        bool purge = args.Length == 2 && args[0] == "--purge" && !string.IsNullOrWhiteSpace(args[1]);
         string? device = null;
+        string? outputDirectory = null;
         int seconds = 60;
-        if (!list)
+        if (!list && !purge)
         {
-            if ((args.Length != 2 && args.Length != 4) || args[0] != "--interface" ||
-                string.IsNullOrWhiteSpace(args[1]) ||
-                (args.Length == 4 && (args[2] != "--seconds" ||
-                    !int.TryParse(args[3], out seconds) || seconds is < 1 or > 3600)))
+            if (args.Length < 2 || args[0] != "--interface" || string.IsNullOrWhiteSpace(args[1]))
             {
                 Console.Error.WriteLine(Usage);
                 return 2;
             }
             device = args[1];
+            bool secondsSpecified = false;
+            for (int i = 2; i < args.Length; i += 2)
+            {
+                if (i + 1 >= args.Length) { Console.Error.WriteLine(Usage); return 2; }
+                if (args[i] == "--seconds" && !secondsSpecified &&
+                    int.TryParse(args[i + 1], out seconds) && seconds is >= 1 and <= 3600)
+                    secondsSpecified = true;
+                else if (args[i] == "--output-dir" && outputDirectory is null && !string.IsNullOrWhiteSpace(args[i + 1]))
+                    outputDirectory = args[i + 1];
+                else { Console.Error.WriteLine(Usage); return 2; }
+            }
         }
 
         if (!OperatingSystem.IsWindows())
@@ -47,10 +58,16 @@ internal static class Program
 
         try
         {
-            return Run(list, device, seconds);
+            if (purge)
+            {
+                TraceFile.Purge(args[1], DateTimeOffset.UtcNow);
+                return 0;
+            }
+            return Run(list, device, seconds, outputDirectory);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or
-                                   BadImageFormatException or Win32Exception or InvalidOperationException)
+                                   BadImageFormatException or Win32Exception or InvalidOperationException or
+                                   IOException or UnauthorizedAccessException or ArgumentException)
         {
             Console.Error.WriteLine($"Capture error: {ex.Message}");
             return 3;
@@ -58,7 +75,7 @@ internal static class Program
     }
 
     [SupportedOSPlatform("windows")]
-    private static int Run(bool list, string? device, int seconds)
+    private static int Run(bool list, string? device, int seconds, string? outputDirectory)
     {
         Npcap.Load();
         var devices = Npcap.GetDevices();
@@ -73,12 +90,19 @@ internal static class Program
             throw new InvalidOperationException("Interface not found. Run --list and use its exact device name.");
 
         using var capture = Npcap.Open(device!);
+        if (outputDirectory is not null) TraceFile.Purge(outputDirectory, DateTimeOffset.UtcNow);
+        using var trace = outputDirectory is null ? null : TraceFile.Create(outputDirectory, DateTimeOffset.UtcNow);
+        if (trace is not null && !trace.Write(new { type = "session", version = 1, startedUtc = DateTimeOffset.UtcNow, device, seconds, maxBytes = 50 * 1024 * 1024 }))
+            throw new IOException("Could not write session header.");
         Console.WriteLine($"Passive capture on {Safe(device!)} for up to {seconds} seconds. Ctrl+C stops.");
         Console.WriteLine("Only packets delivered to this adapter are visible; updates cannot be identified reliably.");
+        if (trace is not null) Console.WriteLine($"Saving sensitive metadata to {Safe(trace.Path)} (50 MiB limit).");
         using var cancellation = new CancellationTokenSource();
         ConsoleCancelEventHandler handler = (_, e) => { e.Cancel = true; cancellation.Cancel(); };
         Console.CancelKeyPress += handler;
         long count = 0;
+        long saved = 0;
+        bool sizeLimit = false;
         var elapsed = Stopwatch.StartNew();
         try
         {
@@ -91,14 +115,30 @@ internal static class Program
                     continue;
                 }
                 count++;
-                Console.WriteLine($"{DateTimeOffset.UtcNow:O} {PacketSummary.Describe(packet)}");
+                var now = DateTimeOffset.UtcNow;
+                if (trace is null)
+                    Console.WriteLine($"{now:O} {PacketSummary.Describe(packet)}");
+                else if (!trace.Write(new { type = "packet", observedUtc = now, packet = PacketSummary.Parse(packet) }, reserveEnd: true))
+                {
+                    sizeLimit = true;
+                    break;
+                }
+                else saved++;
             }
         }
         finally
         {
             Console.CancelKeyPress -= handler;
         }
-        Console.WriteLine($"Stopped. Packets observed: {count}. Capture may have dropped packets.");
+        var stats = capture.Stats();
+        if (trace is not null)
+        {
+            if (!trace.Write(new { type = "end", endedUtc = DateTimeOffset.UtcNow, packetsObserved = count, packetsSaved = saved,
+                reason = sizeLimit ? "size_limit" : cancellation.IsCancellationRequested ? "operator" : "timeout", stats }))
+                Console.Error.WriteLine("Capture reached the file limit; no end record fit in the file.");
+            trace.Flush();
+        }
+        Console.WriteLine($"Stopped. Packets observed: {count}. Npcap received={stats.Received}, dropped={stats.Dropped}, interface-dropped={stats.InterfaceDropped}; counters may be unavailable or incomplete.");
         return 0;
     }
 

@@ -38,7 +38,7 @@ Connect by Ethernet and open the router's **current** local management address; 
 
 For the Dell, repeat with `BANK-MONITOR` instead. Review the confirmation; restart each machine manually to apply the change. Names must be 1–15 ASCII letters, digits or interior hyphens, include a letter, and be unique on the network. A rename can disrupt shares or remote access. The script refuses domain-joined computers and does not configure networking.
 
-[`SecretBank.LanWatch`](tools/SecretBank.LanWatch/README.md) is a Windows .NET console tool for **passive, operator-started** metadata observation on the Dell. It does not scan or decode packet contents, and it cannot identify Windows or Edge updates or see all Lenovo traffic. The guide explains installation, privacy, and its visibility limits.
+[`SecretBank.LanWatch`](tools/SecretBank.LanWatch/README.md) is a Windows .NET console tool for **passive, operator-started** metadata observation on the Dell, with optional local collection. [`SecretTrace`](tools/SecretTrace/README.md) provides a visibility experiment and an offline experimental HMM study. Neither tool scans or decodes packet contents, identifies Windows or Edge updates, or sees all Lenovo traffic. Scores are not proof of probing or compromise. The guides explain installation, privacy, retention, and visibility limits.
 
 ## 2. Harden the banking computer
 

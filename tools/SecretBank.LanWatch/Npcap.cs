@@ -82,7 +82,26 @@ internal static class Npcap
             Marshal.Copy(data, bytes, 0, bytes.Length);
             return bytes;
         }
+        public CaptureStats Stats()
+        {
+            if (pcap_stats(handle, out var stats) != 0)
+                throw new InvalidOperationException($"Could not read capture statistics: {Marshal.PtrToStringAnsi(pcap_geterr(handle))}");
+            return new CaptureStats(stats.Received, stats.Dropped, stats.InterfaceDropped);
+        }
         public void Dispose() => pcap_close(handle);
+    }
+
+    internal sealed record CaptureStats(uint Received, uint Dropped, uint InterfaceDropped);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PcapStats
+    {
+        public uint Received;
+        public uint Dropped;
+        public uint InterfaceDropped;
+        public uint Captured;
+        public uint NetDropped;
+        public uint Sent;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -111,6 +130,8 @@ internal static class Npcap
     private static extern int pcap_next_ex(IntPtr handle, out IntPtr header, out IntPtr data);
     [DllImport("wpcap.dll", CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr pcap_geterr(IntPtr handle);
+    [DllImport("wpcap.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int pcap_stats(IntPtr handle, out PcapStats stats);
     [DllImport("wpcap.dll", CallingConvention = CallingConvention.Cdecl)]
     private static extern void pcap_close(IntPtr handle);
 }
