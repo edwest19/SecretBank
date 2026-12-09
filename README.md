@@ -1,2 +1,111 @@
 # SecretBank
-Practical home banking workstation and network security guidance for Windows and Microsoft Edge.
+
+A practical, defense-in-depth guide for a dedicated home banking computer using Windows, Microsoft Edge, and a Verizon router. This is a proposed configuration, not proof that any device is configured or secure. Adjust it to your hardware and verify every setting.
+
+> **Important:** This setup is not a zero-trust network or a guarantee against fraud. The two computers below share a LAN; a Windows firewall and an Edge URL allowlist do not isolate the vault from all traffic or restrict every application to banking sites. For stronger separation, use separate network segments with a router/firewall that enforces rules between them.
+
+## Example topology
+
+```text
+Internet / Verizon ONT
+        |
+Verizon CR1000A (192.168.10.1/24; Wi-Fi disabled)
+        |
+Netgear unmanaged Ethernet switch
+   |                         |
+ThinkPad T420                Dell development/general PC
+192.168.10.10                192.168.10.11
+Dedicated banking vault       General use
+```
+
+Addresses are examples, not security controls. Both devices are on the same Layer 2 network: traffic between them can bypass the router. A dedicated VLAN or physically separate network with inter-network firewall rules is preferable; an unmanaged switch alone cannot provide this segmentation. MAC addresses can be spoofed, and DHCP reservations do not authenticate devices.
+
+## Before you begin
+
+- **Prefer a currently supported Windows 11 computer.** Windows 10 reached end of support on October 14, 2025. As of December 2026, Microsoft's [consumer ESU program](https://www.microsoft.com/en-us/windows/extended-security-updates) runs through **October 12, 2027**, not 2028. The [organizational ESU program](https://learn.microsoft.com/en-us/windows/whats-new/extended-security-updates) can run through October 10, 2028 for qualifying enrolled devices. ESU supplies critical and important security updates, not full support; check eligibility, enrollment, and installed updates, and plan to migrate before your coverage ends.
+- A ThinkPad T420 is older hardware. Verify its firmware, TPM, Windows compatibility, BitLocker, virtualization and memory integrity support; do not assume these features are available. Do not bypass Windows 11 hardware requirements for a banking workstation.
+- Have local physical access, an administrator account, router credentials, and a recovery plan before changing settings. Back up important data and keep the BitLocker recovery key offline in a secure place. Make changes one at a time so they can be reversed if banking or updates stop working.
+- Install Windows and Edge from trusted official sources. Update Windows, Edge, security software, router firmware, and supported device firmware. Verify updates continue working after hardening.
+
+## 1. Harden the Verizon CR1000A
+
+Connect by Ethernet and open the router's **current** local management address; factory defaults may use `https://192.168.1.1` or `mynetworksettings.com`. See the [CR1000A user guide](https://scache.vzw.com/content/dam/support/pdf/user_guide/cr1000a-verizon-router-user-guide.pdf). Menu names and features may vary by firmware.
+
+1. Change the administrator password to a unique, strong passphrase. Disable WAN-side remote administration and keep firmware updated. Limit access to the management interface where supported.
+2. Under **Advanced > Network Settings > Network Connections > Network (Home/Office) > Settings**, set the LAN address to `192.168.10.1` with mask `255.255.255.0` if it does not conflict with your other networks. Configure a compatible DHCP pool, for example `192.168.10.10`–`192.168.10.50`. Reconnect and use `https://192.168.10.1`. Changing the subnet reduces address conflicts; it does not isolate the computers.
+3. If this is a wired-only installation, disable all Wi-Fi radios, guest and IoT networks, and WPS in the router interface. Verify the settings and scan for the router's networks from another device; a status LED alone is not proof that every radio is off. Disable Wi-Fi on the vault computer as well.
+4. Disable UPnP. Remove unused port forwarding and port triggering rules and disable any DMZ host. Keep the IPv4 and IPv6 firewalls enabled. The CR1000A's **Maximum Security** setting can restrict outbound services; review its allowed services and test bank access, DNS, time synchronization, and security updates before relying on it. Do not weaken protections silently to make a site work.
+5. Optionally reserve `192.168.10.10` for the vault and `192.168.10.11` for the Dell under **IPv4 Address Distribution**. Use `getmac /v` on each Windows PC to identify its Ethernet adapter. Router access controls can reduce accidental access if supported, but MAC/IP filters are not a security boundary and may not control switch-local or IPv6 traffic.
+
+## 2. Harden the banking computer
+
+1. Use a separate **standard user** for daily banking and a protected administrator account for maintenance. Set the UAC policy for standard users to prompt for credentials on the secure desktop; don't approve unexpected prompts.
+2. Enable BitLocker if supported; verify that protection is on and the recovery key can be retrieved offline. Check **Windows Security > Device security > Core isolation** and enable memory integrity if the hardware and drivers support it. If unavailable, record the limitation and consider replacing the device. See [Microsoft's VBS requirements](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-vbs).
+3. Keep Microsoft Defender protections and the firewall enabled, apply security updates promptly, and use only software needed for banking. Disable remote desktop, file and printer sharing, and other unnecessary services. Keep the device physically secure.
+4. If printing is unnecessary, an administrator can disable the Print Spooler. This affects all printing; it can be re-enabled later if needed:
+
+   ```powershell
+   Stop-Service -Name Spooler -Force
+   Set-Service -Name Spooler -StartupType Disabled
+   ```
+
+5. To restrict removable storage, open `gpedit.msc` and enable **Computer Configuration > Administrative Templates > System > Removable Storage Access > All Removable Storage classes: Deny all access**. This affects removable storage classes, not ordinary USB keyboards and mice. Plan a separate recovery/update process and test the policy with a non-sensitive USB drive.
+
+### Windows firewall
+
+In an elevated PowerShell prompt, enable the firewall and set the default for **all** profiles:
+
+```powershell
+Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True -DefaultInboundAction Block -DefaultOutboundAction Allow
+Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction, DefaultOutboundAction
+```
+
+This blocks unsolicited inbound traffic **unless an enabled allow rule applies**; it does not block all inbound traffic. Review enabled inbound rules in Windows Defender Firewall with Advanced Security (`wf.msc`), disable unnecessary exceptions such as file sharing and Remote Desktop, and test from the Dell. The default allows outbound traffic and does not limit programs to banking domains. Test both IPv4 and IPv6, including after a profile change. See [Windows Firewall rule precedence](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules).
+
+## 3. Restrict Microsoft Edge
+
+Install the official [Edge administrative templates](https://learn.microsoft.com/en-us/deployedge/configure-microsoft-edge): copy `msedge.admx` to `C:\Windows\PolicyDefinitions` and the matching language's `msedge.adml` to its language subfolder, for example `C:\Windows\PolicyDefinitions\en-US`.
+
+In `gpedit.msc`, under **Computer Configuration > Administrative Templates > Microsoft Edge** (not the user-overridable default settings), enable:
+
+- **Block access to a list of URLs** (`URLBlocklist`): add `*`.
+- **Allow access to a list of URLs** (`URLAllowlist`): add these four entries, one per line:
+
+  ```text
+  [*.]chase.com
+  [*.]schwab.com
+  [*.]paypal.com
+  [*.]americanexpress.com
+  ```
+
+These are broad exceptions for each domain and its subdomains, not four individual pages. Consult [Edge URL filter formats](https://learn.microsoft.com/en-us/deployedge/edge-learnmmore-url-list-filter-format) and the [allowlist policy](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/urlallowlist); verify matching on the installed Edge version. Other domains used for sign-in, MFA, statements, or embedded content may be blocked. Do not add a domain until you have independently verified it with the institution; add only the narrowest necessary exception.
+
+Run `gpupdate /force`, restart Edge, and inspect `edge://policy` for the effective policies and errors. From the standard account, test the four official websites and an unrelated site that should be blocked; test relevant subdomains and complete sign-in and MFA without disclosing credentials to an unverified site. Edge-internal pages may need separate handling; consult Microsoft's policy documentation.
+
+**Scope:** This policy applies to Edge, not other browsers, applications, DNS, or direct network connections. A user who can change machine policies or run another network-capable program can bypass it. Use a standard account, minimize installed applications, and use separately managed application/network controls if a device-wide outbound restriction is required. Keep Windows and Edge updates working.
+
+## 4. Safe banking routine
+
+- Use a unique password for each institution and enable the strongest supported MFA or passkeys. Store recovery codes securely offline. Never share passwords or one-time codes.
+- Enter or bookmark verified official addresses rather than following email, text, search-ad, or unsolicited support links. Check the full hostname and HTTPS before signing in; a padlock alone does not establish that a site is legitimate.
+- Enable account alerts, review transactions, and contact the institution using its official app, website, or the number on your card if something looks wrong. If you suspect compromise, disconnect the vault, contact the affected institutions from a trusted device, and change credentials and revoke sessions using their guidance.
+- Periodically verify updates, firewall profiles and rules, router settings, Edge policies, and account recovery methods.
+
+## Official references
+
+### Financial institutions
+
+- [Chase: Security Center](https://www.chase.com/digital/resources/privacy-security) and [how to protect yourself](https://www.chase.com/digital/resources/privacy-security/security/how-you-can-protect)
+- [Charles Schwab: SchwabSafe](https://www.schwab.com/schwabsafe) and [two-step verification](https://www.schwab.com/content/how-to-set-up-two-factor-authentication)
+- [PayPal: Security Center](https://www.paypal.com/us/security)
+- [American Express: Security and fraud protection](https://www.americanexpress.com/en-us/security/)
+
+### Public security guidance
+
+- [CISA: Securing Your Home Wi-Fi](https://www.cisa.gov/audiences/high-risk-communities/projectupskill/module5) — router settings and home-network hygiene.
+- [Center for Internet Security: CIS Critical Security Controls](https://www.cisecurity.org/controls) — prioritized security practices; primarily designed for organizations.
+- [Center for Strategic and International Studies (CSIS): A Shared Responsibility: Public-Private Cooperation for Cybersecurity](https://www.csis.org/analysis/shared-responsibility-public-private-cooperation-cybersecurity) — cybersecurity policy and basic hygiene. CSIS and CIS are separate organizations.
+- [NIST Cybersecurity Framework 2.0](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf) — a public framework for managing cybersecurity risk.
+- [Microsoft Edge lifecycle](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-support-lifecycle) — browser update and platform support information.
+
+These sources inform the guide; they do not certify or endorse this configuration. Institution-specific security features and router menus can change.
