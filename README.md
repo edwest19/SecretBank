@@ -2,23 +2,13 @@
 
 A practical, defense-in-depth guide for a dedicated home banking computer using Windows, Microsoft Edge, and a Verizon router. This is a proposed configuration, not proof that any device is configured or secure. Adjust it to your hardware and verify every setting.
 
-> **Important:** This setup is not a zero-trust network or a guarantee against fraud. The two computers below share a LAN; a Windows firewall and an Edge URL allowlist do not isolate the vault from all traffic or restrict every application to banking sites. For stronger separation, use separate network segments with a router/firewall that enforces rules between them.
+> **Important:** Zero trust is an ongoing security approach, not a setting or guarantee against fraud. Network segmentation reduces exposure, but it does not authenticate users or devices or restrict every application to banking sites. See [network architecture options](NETWORK-ARCHITECTURE.md) before choosing or changing a topology.
 
-## Example topology
+## Network architecture
 
-```text
-Internet / Verizon ONT
-        |
-Verizon CR1000A (192.168.10.1/24; Wi-Fi disabled)
-        |
-Netgear unmanaged Ethernet switch
-   |                         |
-ThinkPad T420                Dell development/general PC
-192.168.10.10                192.168.10.11
-Dedicated banking vault       General use
-```
+The Netgear is a **WNDR4300v2 router**, not an unmanaged switch. Its current cabling, operating mode, firmware and firewall rules must be verified; if both computers are connected to the same LAN, traffic between them can bypass the router's firewall. A router in access-point mode does not provide the intended routed separation.
 
-Addresses are examples, not security controls. Both devices are on the same Layer 2 network: traffic between them can bypass the router. A dedicated VLAN or physically separate network with inter-network firewall rules is preferable; an unmanaged switch alone cannot provide this segmentation. MAC addresses can be spoofed, and DHCP reservations do not authenticate devices.
+[Compare three designs](NETWORK-ARCHITECTURE.md): a supported dedicated firewall (recommended), the existing Netgear with stock firmware (limited), or OpenWrt on the Netgear (experimental). The document includes example wiring, traffic policies, IPv6 considerations, and verification steps. None has been deployed or verified by this repository.
 
 ## Before you begin
 
@@ -35,7 +25,7 @@ Connect by Ethernet and open the router's **current** local management address; 
 2. Under **Advanced > Network Settings > Network Connections > Network (Home/Office) > Settings**, set the LAN address to `192.168.10.1` with mask `255.255.255.0` if it does not conflict with your other networks. Configure a compatible DHCP pool, for example `192.168.10.10`–`192.168.10.50`. Reconnect and use `https://192.168.10.1`. Changing the subnet reduces address conflicts; it does not isolate the computers.
 3. If this is a wired-only installation, disable all Wi-Fi radios, guest and IoT networks, and WPS in the router interface. Verify the settings and scan for the router's networks from another device; a status LED alone is not proof that every radio is off. Disable Wi-Fi on the vault computer as well.
 4. Disable UPnP. Remove unused port forwarding and port triggering rules and disable any DMZ host. Keep the IPv4 and IPv6 firewalls enabled. The CR1000A's **Maximum Security** setting can restrict outbound services; review its allowed services and test bank access, DNS, time synchronization, and security updates before relying on it. Do not weaken protections silently to make a site work.
-5. Optionally reserve `192.168.10.10` for the vault and `192.168.10.11` for the Dell under **IPv4 Address Distribution**. Use `getmac /v` on each Windows PC to identify its Ethernet adapter. Router access controls can reduce accidental access if supported, but MAC/IP filters are not a security boundary and may not control switch-local or IPv6 traffic.
+5. In the segmented designs, the Dell and the vault gateway's WAN are on the Verizon LAN; the vault itself is on a different subnet behind that gateway. Optionally reserve addresses for the Dell and the gateway's WAN, not for the vault's downstream address. Use `getmac /v` to identify Ethernet adapters. Router access controls can reduce accidental access if supported, but MAC/IP filters are not a security boundary and may not control switch-local or IPv6 traffic.
 
 ## 2. Harden the banking computer
 
@@ -56,11 +46,11 @@ Connect by Ethernet and open the router's **current** local management address; 
 In an elevated PowerShell prompt, enable the firewall and set the default for **all** profiles:
 
 ```powershell
-Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True -DefaultInboundAction Block -DefaultOutboundAction Allow
+Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True -DefaultInboundAction Block
 Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction, DefaultOutboundAction
 ```
 
-This blocks unsolicited inbound traffic **unless an enabled allow rule applies**; it does not block all inbound traffic. Review enabled inbound rules in Windows Defender Firewall with Advanced Security (`wf.msc`), disable unnecessary exceptions such as file sharing and Remote Desktop, and test from the Dell. The default allows outbound traffic and does not limit programs to banking domains. Test both IPv4 and IPv6, including after a profile change. See [Windows Firewall rule precedence](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules).
+This blocks unsolicited inbound traffic **unless an enabled allow rule applies**; it does not block all inbound traffic. Review enabled inbound rules in Windows Defender Firewall with Advanced Security (`wf.msc`), disable unnecessary exceptions such as file sharing and Remote Desktop, and test from the Dell. This command leaves outbound settings unchanged; the usual default allows outbound traffic and does not limit programs to banking domains. Test both IPv4 and IPv6, including after a profile change. See [Windows Firewall rule precedence](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules).
 
 ## 3. Restrict Microsoft Edge
 
@@ -125,6 +115,7 @@ The backup contains `registry-status.xml`, `.reg` exports for keys that existed,
 - [Center for Internet Security: CIS Critical Security Controls](https://www.cisecurity.org/controls) — prioritized security practices; primarily designed for organizations.
 - [Center for Strategic and International Studies (CSIS): A Shared Responsibility: Public-Private Cooperation for Cybersecurity](https://www.csis.org/analysis/shared-responsibility-public-private-cooperation-cybersecurity) — cybersecurity policy and basic hygiene. CSIS and CIS are separate organizations.
 - [NIST Cybersecurity Framework 2.0](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf) — a public framework for managing cybersecurity risk.
+- [NIST SP 800-207: Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final) — principles for access without implicit network-based trust.
 - [Microsoft Edge lifecycle](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-support-lifecycle) — browser update and platform support information.
 
 These sources inform the guide; they do not certify or endorse this configuration. Institution-specific security features and router menus can change.
