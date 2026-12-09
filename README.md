@@ -2,13 +2,13 @@
 
 A practical, defense-in-depth guide for a dedicated home banking computer using Windows, Microsoft Edge, and a Verizon router. This is a proposed configuration, not proof that any device is configured or secure. Adjust it to your hardware and verify every setting.
 
-> **Important:** Zero trust is an ongoing security approach, not a setting or guarantee against fraud. Network segmentation reduces exposure, but it does not authenticate users or devices or restrict every application to banking sites. See [network architecture options](NETWORK-ARCHITECTURE.md) before choosing or changing a topology.
+> **Important:** Zero trust is an ongoing security approach, not a setting or guarantee against fraud. Network segmentation reduces exposure, but it does not authenticate users or devices or restrict every application to banking sites. See the [network configurations](NETWORK-ARCHITECTURE.md) before changing the topology.
 
 ## Network architecture
 
 The Netgear is a **WNDR4300v2 router**, not an unmanaged switch. Its current cabling, operating mode, firmware and firewall rules must be verified; if both computers are connected to the same LAN, traffic between them can bypass the router's firewall. A router in access-point mode does not provide the intended routed separation.
 
-[Compare three designs](NETWORK-ARCHITECTURE.md): a supported dedicated firewall (recommended), the existing Netgear with stock firmware (limited), or OpenWrt on the Netgear (experimental). The document includes example wiring, traffic policies, IPv6 considerations, and verification steps. None has been deployed or verified by this repository.
+The planned interim setup uses the **WNDR4300v2 with stock firmware** as a separate router for the banking computer; the Dell remains on the Verizon network. The planned upgrade replaces the Netgear in that role with a **Netgate firewall**. See [both configurations](NETWORK-ARCHITECTURE.md) for wiring, limitations, intended firewall policies, and verification. Neither configuration has been confirmed deployed or tested.
 
 ## Before you begin
 
