@@ -1,0 +1,51 @@
+# ============================================================================
+# Copyright (c) 2026 Edwin West. Licensed under the MIT License (see LICENSE).
+# AI-GENERATED CODE: This file was written by Claude (Anthropic), following
+# edwest19/SecretLead's build workflow. SecretBank has no app to package, so there is
+# no MSIX step. SecretBank is a project built with AI-generated code; see README.md.
+# ============================================================================
+#
+# Build: runs on every pull request and every push to main.
+#   test  Builds the solution and runs every test, including RepositoryRulesTests, which
+#         parses the PowerShell scripts with Windows PowerShell 5.1. Nothing is published.
+#
+# Actions are pinned to exact commits (version in the comment), as in SecretLead.
+# ============================================================================
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+# The workflow only needs to read the code.
+permissions:
+  contents: read
+
+# Turn off the .NET CLI's usage telemetry.
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: dotnet build SecretBank.slnx --configuration Release
+
+      - name: Test
+        run: dotnet test SecretBank.slnx --configuration Release --no-build

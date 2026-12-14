@@ -44,4 +44,4 @@ dotnet run --project .\tools\SecretBank.LanWatch -- --purge 'C:\SecretTraceData'
 
 See [SecretTrace](../SecretTrace/README.md) for a visibility experiment and an experimental offline HMM study. A zero drop count may mean a counter is unavailable; counters also cannot see packets never delivered to the adapter.
 
-Run parser checks with `dotnet run --project .\tests\SecretBank.LanWatch.Tests`. The parser tests use synthetic frames and do not validate Npcap or Windows capture.
+Run parser checks with `dotnet test .\tests\SecretBank.Tests` <!-- AI-generated (Claude): tests moved to MSTest. -->. The parser tests use synthetic frames and do not validate Npcap or Windows capture.
