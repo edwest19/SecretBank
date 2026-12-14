@@ -38,6 +38,58 @@ internal static class TestHelper
         return parts.Any(p => p is "bin" or "obj" or ".git" or ".vs" or "TestResults");
     }
 
+    /// <summary>
+    /// Parses a PowerShell file with Windows PowerShell 5.1 and returns its parse errors ("" when none),
+    /// or null when Windows PowerShell is not available (not Windows).
+    /// </summary>
+    public static string? WindowsPowerShellParseErrors(string script)
+    {
+        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!OperatingSystem.IsWindows() || !File.Exists(powershell))
+        {
+            return null;
+        }
+
+        // -Command appends extra arguments to the command text, so the path goes inside it, quoted.
+        var quoted = "'" + script.Replace("'", "''") + "'";
+        var command = "$e = $null; $t = $null; [void][System.Management.Automation.Language.Parser]::ParseFile(" + quoted + ", [ref]$t, [ref]$e); " +
+                      "$e | ForEach-Object { $_.Extent.StartLineNumber.ToString() + ': ' + $_.Message }; exit @($e).Count";
+        var start = new System.Diagnostics.ProcessStartInfo(powershell) { RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", command })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return process.ExitCode == 0 ? "" : $"exit {process.ExitCode}: {output}";
+    }
+
+    /// <summary>The contents of every ```powershell fenced block in a Markdown text, with the line it starts on.</summary>
+    public static List<(int Line, string[] Lines)> PowerShellBlocks(string markdown)
+    {
+        var blocks = new List<(int, string[])>();
+        var lines = markdown.Replace("\r\n", "\n").Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (lines[i].Trim() == "```powershell")
+            {
+                var body = new List<string>();
+                var j = i + 1;
+                for (; j < lines.Length && lines[j].Trim() != "```"; j++)
+                {
+                    body.Add(lines[j].Trim());
+                }
+
+                blocks.Add((i + 1, body.ToArray()));
+                i = j;
+            }
+        }
+
+        return blocks;
+    }
+
     /// <summary>Converts spaced hex such as "00 11 22" to bytes.</summary>
     public static byte[] Hex(string value) => Convert.FromHexString(value.Replace(" ", ""));
 

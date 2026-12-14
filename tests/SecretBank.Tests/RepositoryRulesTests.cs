@@ -126,32 +126,15 @@ public sealed class RepositoryRulesTests
     public void PowerShellScripts_ParseInWindowsPowerShell()
     {
         // The README says to run the scripts in Windows PowerShell 5.1, so parse them with it.
-        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-        if (!OperatingSystem.IsWindows() || !File.Exists(powershell))
-        {
-            Assert.Inconclusive("Windows PowerShell is only available on Windows; CI runs this on windows-latest.");
-        }
-
         foreach (var script in Scripts())
         {
-            // -Command appends extra arguments to the command text, so the path goes inside it, quoted.
-            var quoted = "'" + script.Replace("'", "''") + "'";
-            var command = "$e = $null; $t = $null; [void][System.Management.Automation.Language.Parser]::ParseFile(" + quoted + ", [ref]$t, [ref]$e); " +
-                          "$e | ForEach-Object { $_.Extent.StartLineNumber.ToString() + ': ' + $_.Message }; exit @($e).Count";
-            var start = new ProcessStartInfo(powershell)
+            var errors = WindowsPowerShellParseErrors(script);
+            if (errors is null)
             {
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-            };
-            foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", command })
-            {
-                start.ArgumentList.Add(argument);
+                Assert.Inconclusive("Windows PowerShell is only available on Windows; CI runs this on windows-latest.");
             }
 
-            using var process = Process.Start(start)!;
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
-            Assert.AreEqual(0, process.ExitCode, $"{Path.GetFileName(script)} has parse errors:\n{output}");
+            Assert.AreEqual("", errors, $"{Path.GetFileName(script)} has parse errors.");
         }
     }
 

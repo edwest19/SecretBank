@@ -130,30 +130,279 @@ Restart each machine to apply its change. Names must be 1–15 ASCII letters, di
 
 [`SecretBank.LanWatch`](tools/SecretBank.LanWatch/README.md) is a Windows .NET console tool for **passive, operator-started** metadata observation, with optional local collection. **It needs Windows and Npcap, so it does not run on the Ubuntu monitor.** It can run on another Windows computer on the banking LAN. [`SecretTrace`](tools/SecretTrace/README.md) provides a visibility experiment and an offline experimental HMM study. Neither tool scans or decodes packet contents, identifies Windows or Edge updates, or sees all vault traffic. <!-- AI-generated (Claude): Ubuntu monitor limitation added. --> Scores are not proof of probing or compromise. The guides explain installation, privacy, retention, and visibility limits.
 
-## 2. Harden the banking computer
+## 2. Harden the vault
 
-1. Use a separate **standard user** for daily banking and a protected administrator account for maintenance. Set the UAC policy for standard users to prompt for credentials on the secure desktop; don't approve unexpected prompts.
-2. Enable BitLocker if supported; verify that protection is on and the recovery key can be retrieved offline. Check **Windows Security > Device security > Core isolation** and enable memory integrity if the hardware and drivers support it. If unavailable, record the limitation and consider replacing the device. See [Microsoft's VBS requirements](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-vbs).
-3. Keep Microsoft Defender protections and the firewall enabled, apply security updates promptly, and use only software needed for banking. Disable remote desktop, file and printer sharing, and other unnecessary services. Keep the device physically secure.
-4. If printing is unnecessary, an administrator can disable the Print Spooler. This affects all printing; it can be re-enabled later if needed:
+<!-- AI-generated (Claude): this section was rewritten as numbered steps, one command per step, each with a check. -->
 
-   ```powershell
-   Stop-Service -Name Spooler -Force
-   Set-Service -Name Spooler -StartupType Disabled
-   ```
+Do these steps on the vault, in order, after the checks in [Hardware](#hardware). Each step has **one command to run** and **one command to check it**, with the result to expect. Run them in an **elevated Windows PowerShell** window: press Start, type `powershell`, choose **Run as administrator**, and sign in with the administrator account if asked. Copy one line at a time. If a check does not show the expected result, stop and fix that step before going on.
 
-5. To restrict removable storage, open `gpedit.msc` and enable **Computer Configuration > Administrative Templates > System > Removable Storage Access > All Removable Storage classes: Deny all access**. This affects removable storage classes, not ordinary USB keyboards and mice. Plan a separate recovery/update process and test the policy with a non-sensitive USB drive.
+Some steps change how the vault works (printing, USB drives). Each says so and gives its **Undo** command.
 
-### Windows firewall
+### Step 1. Accounts: one administrator, two standard users
 
-In an elevated PowerShell prompt, enable the firewall and set the default for **all** profiles:
+Use the account you have now as the **administrator** account, for maintenance only. Create two **standard** accounts: **Bank** for banking and **Everyday** for everything else (section 3 sets up Edge differently for each). Never bank from the administrator account.
+
+1a. Create the Bank account. PowerShell asks you to type its password; choose a long, unique passphrase and keep it in Bitwarden or on paper:
 
 ```powershell
-Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True -DefaultInboundAction Block
-Get-NetFirewallProfile | Format-Table Name, Enabled, DefaultInboundAction, DefaultOutboundAction
+New-LocalUser -Name Bank -FullName 'Bank' -Description 'SecretBank banking account' -Password (Read-Host -AsSecureString 'Password for Bank') -PasswordNeverExpires
 ```
 
-This blocks unsolicited inbound traffic **unless an enabled allow rule applies**; it does not block all inbound traffic. Review enabled inbound rules in Windows Defender Firewall with Advanced Security (`wf.msc`), disable unnecessary exceptions such as file sharing and Remote Desktop, and test from the monitor. <!-- AI-generated (Claude): "Dell" renamed "monitor". --> This command leaves outbound settings unchanged; the usual default allows outbound traffic and does not limit programs to banking domains. Test both IPv4 and IPv6, including after a profile change. See [Windows Firewall rule precedence](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules).
+1b. Create the Everyday account the same way, with a different password:
+
+```powershell
+New-LocalUser -Name Everyday -FullName 'Everyday' -Description 'SecretBank everyday account' -Password (Read-Host -AsSecureString 'Password for Everyday') -PasswordNeverExpires
+```
+
+1c. Let both sign in as standard users:
+
+```powershell
+Add-LocalGroupMember -Group Users -Member Bank, Everyday
+```
+
+Check. Expect `Bank` and `Everyday` listed as `Enabled` `True`, and the Administrators group to hold **only** your administrator account (and the built-in `Administrator`, which should show `Enabled` `False`):
+
+```powershell
+Get-LocalUser | Select-Object Name, Enabled; Get-LocalGroupMember -Group Administrators | Select-Object Name, PrincipalSource
+```
+
+Undo: `Remove-LocalUser -Name Bank` (or `Everyday`) deletes that account. Its files under `C:\Users` stay until you delete them.
+
+### Step 2. User Account Control: always ask for a password
+
+Standard users and the administrator are asked for the administrator's password on the secure desktop before any change. Run:
+
+```powershell
+$p = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'; Set-ItemProperty $p EnableLUA 1; Set-ItemProperty $p ConsentPromptBehaviorAdmin 1; Set-ItemProperty $p ConsentPromptBehaviorUser 1; Set-ItemProperty $p PromptOnSecureDesktop 1
+```
+
+Check. Expect `1` for all four:
+
+```powershell
+Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' | Select-Object EnableLUA, ConsentPromptBehaviorAdmin, ConsentPromptBehaviorUser, PromptOnSecureDesktop
+```
+
+Windows defaults, for Undo: `ConsentPromptBehaviorAdmin` `5`, `ConsentPromptBehaviorUser` `3`.
+
+### Step 3. Lock the screen after 10 minutes
+
+```powershell
+Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' InactivityTimeoutSecs 600
+```
+
+Check. Expect `600`. It applies after the next restart:
+
+```powershell
+Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' | Select-Object InactivityTimeoutSecs
+```
+
+Undo: `Remove-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' InactivityTimeoutSecs`.
+
+### Step 4. BitLocker drive encryption
+
+BitLocker needs **Windows 10 Pro** (Hardware check 2 shows `EditionID` `Professional`) and a ready TPM (Hardware checks 3 and 4). Windows 10 Home does not include it. Encrypt **after** any TPM 2.0 firmware change.
+
+4a. Add a recovery password:
+
+```powershell
+Add-BitLockerKeyProtector -MountPoint 'C:' -RecoveryPasswordProtector
+```
+
+4b. Show the 48-digit recovery password. **Write it on paper** with the date and the `KeyProtectorId`, and store the paper somewhere safe away from the laptop. Do not photograph it, print it from the vault, or save it in the cloud. Without it, a firmware or hardware change can lock you out of all data:
+
+```powershell
+(Get-BitLockerVolume -MountPoint 'C:').KeyProtector | Where-Object KeyProtectorType -eq 'RecoveryPassword' | Select-Object KeyProtectorId, RecoveryPassword
+```
+
+4c. Turn on encryption, unlocked by the TPM. Windows may ask for a restart to test the TPM first:
+
+```powershell
+Enable-BitLocker -MountPoint 'C:' -EncryptionMethod XtsAes256 -UsedSpaceOnly -TpmProtector
+```
+
+Check, after the restart. Expect `VolumeStatus` `FullyEncrypted` (or `EncryptionInProgress` with a rising percentage), `ProtectionStatus` `On`, `EncryptionMethod` `XtsAes256`, and both `Tpm` and `RecoveryPassword` protectors:
+
+```powershell
+Get-BitLockerVolume -MountPoint 'C:' | Select-Object VolumeStatus, EncryptionPercentage, ProtectionStatus, EncryptionMethod, KeyProtector
+```
+
+### Step 5. Microsoft Defender
+
+5a. Update the virus definitions:
+
+```powershell
+Update-MpSignature
+```
+
+5b. Block potentially unwanted apps, and turn on network protection, which blocks known-dangerous sites in every app, not only Edge:
+
+```powershell
+Set-MpPreference -PUAProtection Enabled -EnableNetworkProtection Enabled
+```
+
+5c. Open **Windows Security** and check that **Virus & threat protection settings > Tamper Protection** is **On** (it can only be changed there):
+
+```powershell
+Start-Process windowsdefender://threatsettings
+```
+
+Check. Expect `AntivirusEnabled`, `RealTimeProtectionEnabled` and `IsTamperProtected` `True`, a signature date of today, `PUAProtection` `1` and `EnableNetworkProtection` `1`:
+
+```powershell
+Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AntivirusSignatureLastUpdated; Get-MpPreference | Select-Object PUAProtection, EnableNetworkProtection
+```
+
+### Step 6. Memory integrity
+
+Open **Windows Security > Device security > Core isolation details** and turn **Memory integrity** on, then restart. If Windows lists incompatible drivers, record them; do not force it:
+
+```powershell
+Start-Process windowsdefender://coreisolation
+```
+
+Check, after the restart. Expect `SecurityServicesRunning` to contain `2`. See [Microsoft's VBS requirements](https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-vbs):
+
+```powershell
+Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard | Select-Object VirtualizationBasedSecurityStatus, SecurityServicesRunning
+```
+
+### Step 7. Windows Firewall
+
+7a. Treat the banking network as **Public**, which turns off discovery and sharing. First find the Ethernet connection's name (usually `Ethernet`):
+
+```powershell
+Get-NetConnectionProfile | Select-Object InterfaceAlias, Name, NetworkCategory
+```
+
+7b. Set it to Public, using the `InterfaceAlias` from 7a:
+
+```powershell
+Set-NetConnectionProfile -InterfaceAlias 'Ethernet' -NetworkCategory Public
+```
+
+7c. Turn the firewall on for every profile, block unrequested inbound connections, and log dropped connections. The monitor uses this log (see the monitor section):
+
+```powershell
+Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True -DefaultInboundAction Block -LogBlocked True -LogMaxSizeKilobytes 16384
+```
+
+7d. Turn off the inbound allow rules for file and printer sharing, network discovery and Remote Desktop:
+
+```powershell
+Disable-NetFirewallRule -DisplayGroup 'File and Printer Sharing', 'Network Discovery', 'Remote Desktop'
+```
+
+Check. Expect every profile `Enabled` `True`, `DefaultInboundAction` `Block`, `LogBlocked` `True`, and the connection `Public`:
+
+```powershell
+Get-NetFirewallProfile | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction, LogBlocked, LogFileName; Get-NetConnectionProfile | Select-Object InterfaceAlias, NetworkCategory
+```
+
+Check the inbound rules that are still allowed on the Public profile. Each one should be something you recognise and need; turn off others with `Disable-NetFirewallRule -DisplayName '<name>'`:
+
+```powershell
+Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True | Where-Object { $_.Profile -match 'Public|Any' } | Sort-Object DisplayName | Select-Object DisplayName, Profile
+```
+
+The firewall still allows **outbound** connections from every program; it does not limit the vault to banking sites. Section 3 limits Edge in the Bank account. See [Windows Firewall rule precedence](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules).
+
+### Step 8. Remote access off
+
+8a. Turn off Remote Desktop and Remote Assistance:
+
+```powershell
+Set-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Terminal Server' fDenyTSConnections 1; Set-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Remote Assistance' fAllowToGetHelp 0
+```
+
+8b. Remove the old SMB1 file-sharing protocol, if present. Windows may ask for a restart:
+
+```powershell
+Disable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol -NoRestart
+```
+
+Check. Expect `fDenyTSConnections` `1`, `fAllowToGetHelp` `0`, and SMB1 `State` `Disabled`:
+
+```powershell
+(Get-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Terminal Server').fDenyTSConnections; (Get-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Remote Assistance').fAllowToGetHelp; (Get-WindowsOptionalFeature -Online -FeatureName SMB1Protocol).State
+```
+
+### Step 9. Wired only: turn off Wi-Fi
+
+The vault uses only its Ethernet cable to the Netgear. First list the adapters:
+
+```powershell
+Get-NetAdapter | Select-Object Name, InterfaceDescription, Status
+```
+
+Turn off the Wi-Fi adapter, using its `Name` from the list (usually `Wi-Fi`):
+
+```powershell
+Disable-NetAdapter -Name 'Wi-Fi' -Confirm:$false
+```
+
+Check. Expect the Wi-Fi adapter `Disabled` and Ethernet `Up`. Undo: `Enable-NetAdapter -Name 'Wi-Fi'`.
+
+```powershell
+Get-NetAdapter | Select-Object Name, Status
+```
+
+### Step 10. Printing off (skip if you print from the vault)
+
+This stops **all** printing, including saving bank statements by printing them. Skip this step if you need to print.
+
+```powershell
+Stop-Service -Name Spooler -Force; Set-Service -Name Spooler -StartupType Disabled
+```
+
+Check. Expect `Stopped` and `Disabled`. Undo: `Set-Service -Name Spooler -StartupType Automatic; Start-Service -Name Spooler`.
+
+```powershell
+Get-Service -Name Spooler | Select-Object Status, StartType
+```
+
+### Step 11. USB drives off (optional)
+
+This blocks **all** USB drives and memory cards, so you cannot copy files to or from the vault with them. Keyboards, mice and security keys are not storage and are not affected (not tested on the T460). Do this last, after anything you need to copy is copied.
+
+```powershell
+New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Force | Out-Null; Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' Deny_All 1
+```
+
+Check. Expect `1`; after a restart, a plugged-in USB drive should refuse to open. Undo: `Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' Deny_All`, then restart.
+
+```powershell
+(Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices').Deny_All
+```
+
+### Step 12. Updates and firmware
+
+12a. Install every Windows update, including ESU updates, and restart until none are left:
+
+```powershell
+Start-Process ms-settings:windowsupdate
+```
+
+12b. Check the T460's firmware (BIOS) version and date. Compare it with the newest one on the Lenovo support site (support.lenovo.com) for the ThinkPad T460, using another computer; install firmware only from that site:
+
+```powershell
+Get-CimInstance Win32_BIOS | Select-Object SMBIOSBIOSVersion, ReleaseDate
+```
+
+Check. Expect updates installed within the last month:
+
+```powershell
+Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 5 HotFixID, Description, InstalledOn
+```
+
+Repeat step 12 at least once a month. Edge updates itself; check it in Edge at `edge://settings/help`.
+
+### Step 13. Restart and recheck
+
+```powershell
+Restart-Computer
+```
+
+After the restart, sign in to the **administrator** account and run each step's check again. Then sign in to **Bank** and confirm that an administrator task (for example, opening Device Manager) asks for the administrator's password.
 
 ## 3. Restrict Microsoft Edge
 
@@ -179,12 +428,17 @@ Run `gpupdate /force`, restart Edge, and inspect `edge://policy` for the effecti
 
 ## Optional setup script
 
+> **Do not run this script yet.** <!-- AI-generated (Claude) --> It sets Edge's four-site lock for **every** account on the vault, which blocks Bitwarden and the Everyday account. It is being changed to match section 3. Use the numbered steps in section 2 instead; they cover the same Windows settings.
+
 [`Set-SecretBankBaseline.ps1`](Set-SecretBankBaseline.ps1) was generated by GitHub Copilot. It applies the spooler, removable storage, UAC, firewall default-inbound, and Edge URL settings above. It does **not** disable optional print features, remove existing firewall exceptions, change outbound firewall settings, disable Edge developer tools, configure update services, or validate ESU enrollment. It does not configure the router, BitLocker, accounts, or memory integrity.
 
 Read the script and the prerequisites above first. From an elevated **64-bit Windows PowerShell 5.1** window, in the repository directory, preview, then apply:
 
 ```powershell
 .\Set-SecretBankBaseline.ps1 -WhatIf
+```
+
+```powershell
 .\Set-SecretBankBaseline.ps1
 ```
 

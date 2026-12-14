@@ -18,11 +18,21 @@ Output contains potentially sensitive network metadata. Console mode does not sa
 - Check the [supported OS list](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md); out-of-support Windows releases are not supported by .NET. A supported OS is recommended for the capture computer as well as the vault.
 - An Ethernet adapter on the intended LAN. Only Npcap interfaces reporting Ethernet link type are supported. Connecting to the same switch does not enable a mirror port.
 
-In PowerShell, from the repository root:
+In PowerShell, from the repository root, build: <!-- AI-generated (Claude): split into one command per block. -->
 
 ```powershell
 dotnet build .\tools\SecretBank.LanWatch
+```
+
+List the capture interfaces:
+
+```powershell
 dotnet run --project .\tools\SecretBank.LanWatch -- --list
+```
+
+Capture for 60 seconds on the chosen interface:
+
+```powershell
 dotnet run --project .\tools\SecretBank.LanWatch -- --interface '<exact device name from --list>' --seconds 60
 ```
 

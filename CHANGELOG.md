@@ -16,6 +16,9 @@ All notable changes to SecretBank are recorded here. The format follows [Keep a 
 - README "Hardware" replaces the old ThinkPad bullet: the vault is a Lenovo ThinkPad T460 on Windows 10 22H2 with consumer ESU (to October 12, 2027; replace it before then), and the monitor is a Dell Inspiron 3500 on Ubuntu 24.04 LTS. It adds one check command per step for processor, Windows version, TPM, Secure Boot, virtualization-based security and ESU, and Ubuntu commands for the monitor.
 - Every guide document now says "vault" and "monitor" (or "capture computer" for LanWatch, which needs Windows) instead of "Lenovo" and "Dell". README and LanWatch's README say LanWatch does not run on the Ubuntu monitor. Computer naming has a one-command-per-step vault part and an Ubuntu `hostnamectl` part.
 - `GuideTests` locks the hardware table, the ESU date, and the removal of the old names.
+- README section 2 is now "Harden the vault": 13 numbered steps, each with one PowerShell command per block, a check command and the result to expect, and an Undo where the step changes behaviour. It covers administrator, Bank and Everyday accounts; UAC; screen lock; BitLocker with a paper recovery key; Defender (PUA and network protection, Tamper Protection); memory integrity; the firewall (Public profile, default inbound block, logging dropped connections, sharing/discovery/Remote Desktop rules off); Remote Desktop, Remote Assistance and SMB1 off; Wi-Fi off; optional printing and USB-drive blocks; updates and firmware; a final restart and recheck.
+- The README marks `Set-SecretBankBaseline.ps1` "do not run yet", because it locks Edge for every account.
+- Every PowerShell block in the guide holds one command line, and `GuideTests` checks each parses in Windows PowerShell 5.1. LanWatch's README build/list/capture block is split into three.
 
 ### Removed
 

@@ -71,6 +71,76 @@ public sealed class GuideTests
     }
 
     [TestMethod]
+    public void PowerShellBlocks_HoldExactlyOneLine()
+    {
+        // The owner copies one command at a time: every ```powershell block is one line (steps joined with ';').
+        foreach (var document in Documents)
+        {
+            foreach (var (line, body) in PowerShellBlocks(ReadRepoFile(document)))
+            {
+                Assert.HasCount(1, body.Where(l => l.Length > 0), $"{document} line {line}: a PowerShell block must hold exactly one command line.");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void PowerShellBlocks_ParseInWindowsPowerShell()
+    {
+        using var temp = new TempFolder();
+        var count = 0;
+        foreach (var document in Documents)
+        {
+            foreach (var (line, body) in PowerShellBlocks(ReadRepoFile(document)))
+            {
+                var file = temp.PathOf($"block{++count}.ps1");
+                File.WriteAllLines(file, body);
+                var errors = WindowsPowerShellParseErrors(file);
+                if (errors is null)
+                {
+                    Assert.Inconclusive("Windows PowerShell is only available on Windows; CI runs this on windows-latest.");
+                }
+
+                Assert.AreEqual("", errors, $"{document} line {line} does not parse: {string.Join(" ", body)}");
+            }
+        }
+
+        Assert.IsGreaterThan(30, count, "Expected the guide's PowerShell blocks.");
+    }
+
+    [TestMethod]
+    public void VaultSteps_AreNumbered_AndSteps1To12EachHaveACheck()
+    {
+        var readme = ReadRepoFile("README.md").Replace("\r\n", "\n");
+        var start = readme.IndexOf("## 2. Harden the vault", StringComparison.Ordinal);
+        var end = readme.IndexOf("## 3. ", start, StringComparison.Ordinal);
+        Assert.IsGreaterThan(0, start);
+        var section = readme[start..end];
+        var steps = Regex.Split(section, @"\n### Step ").Skip(1).ToArray();
+
+        Assert.HasCount(13, steps, "Expected steps 1 to 13.");
+        for (var i = 0; i < steps.Length; i++)
+        {
+            StringAssert.StartsWith(steps[i], $"{i + 1}. ");
+            if (i < 12)
+            {
+                StringAssert.Contains(steps[i], "Check", $"Step {i + 1} has no check.");
+                StringAssert.Contains(steps[i], "Expect", $"Step {i + 1} does not say what to expect.");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void VaultSteps_CreateStandardBankAndEverydayAccounts_AndLogDroppedConnections()
+    {
+        var readme = ReadRepoFile("README.md");
+        StringAssert.Contains(readme, "New-LocalUser -Name Bank ");
+        StringAssert.Contains(readme, "New-LocalUser -Name Everyday ");
+        StringAssert.Contains(readme, "Add-LocalGroupMember -Group Users -Member Bank, Everyday");
+        Assert.DoesNotContain("-Group Administrators -Member", readme, "The Bank and Everyday accounts must stay standard users.");
+        StringAssert.Contains(readme, "-DefaultInboundAction Block -LogBlocked True");
+    }
+
+    [TestMethod]
     public void LanWatchReadme_SaysItDoesNotRunOnTheUbuntuMonitor()
     {
         StringAssert.Contains(ReadRepoFile("tools", "SecretBank.LanWatch", "README.md"), "it does not run on the Ubuntu monitor");

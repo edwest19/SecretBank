@@ -20,7 +20,7 @@ Guidance for Claude Code, or any AI agent, working in or evaluating this reposit
 
 | Path | What it is |
 | --- | --- |
-| `README.md` | The spec and the step-by-step guide for the banking computer, the router, Edge, and monitoring |
+| `README.md` | The spec and the step-by-step guide: hardware checks, router, vault hardening (13 steps), Edge, monitoring |
 | `NETWORK-ARCHITECTURE.md` | Interim (Netgear) and future (Netgate) network designs, limits, and verification tests |
 | `Set-SecretBankBaseline.ps1` | Applies the Windows baseline on the banking computer (spooler, USB storage, UAC, firewall, Edge URL lists), with a backup first |
 | `Rename-SecretBankComputer.ps1` | Renames the local, non-domain computer |
@@ -60,6 +60,7 @@ cd C:\Users\edwes\source\repos\SecretBank; dotnet test SecretBank.slnx -c Releas
 | Capture cleanup deletes only matching files older than seven days | `TraceFile.cs` | `TraceFile_WritesStructuredMetadata_AndPurgeDeletesOnlyExpiredSessions` |
 | SecretTrace rejects reversed/overlapping sessions, dropped packets, missing end record | `tools/SecretTrace/Session.cs`, `Program.cs` | `SecretTraceTests` |
 | Hardware: T460 vault on Windows 10 22H2 + ESU to October 12, 2027; Inspiron 3500 monitor on Ubuntu 24.04; no "Dell"/"Lenovo"/T420 left | README "Hardware", all guide documents | `GuideTests` |
+| Vault hardening: 13 numbered steps, one command per block plus a check with the expected result; Bank and Everyday are standard users; firewall logs dropped connections | README section 2 | `GuideTests.VaultSteps_*`, `PowerShellBlocks_HoldExactlyOneLine`, `PowerShellBlocks_ParseInWindowsPowerShell`. What the commands do on a PC: **not tested** |
 | Microsoft packages only; no network API | all `.csproj`, `tools/` | `RepositoryRulesTests` |
 
 ## Known gaps
