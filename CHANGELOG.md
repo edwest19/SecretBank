@@ -20,6 +20,10 @@ All notable changes to SecretBank are recorded here. The format follows [Keep a 
 - The README marks `Set-SecretBankBaseline.ps1` "do not run yet", because it locks Edge for every account.
 - Every PowerShell block in the guide holds one command line, and `GuideTests` checks each parses in Windows PowerShell 5.1. LanWatch's README build/list/capture block is split into three.
 
+- README section 3 is now "Edge and Bitwarden". It replaces the machine-wide four-site lock: only the **Bank** account is locked, by user policies written into its own registry hive (four banks, `bitwarden.com`, the Edge Add-ons site, `edge://*`; extensions other than Bitwarden blocked; no developer tools, Edge sign-in or dangerous downloads). **Everyday** has normal Edge. Every account gets the Bitwarden extension (forced install, with a manual fallback) and has Edge password saving off. Adds Bitwarden two-step login and the optional desktop app (`winget`, Everyday only), checks from inside the Bank account, a test that Bank cannot change its policies, and Undo.
+- Guide commands create a registry key only when it is missing; `New-Item -Force` on an existing key deletes its values. Vault step 11 is changed the same way.
+- Combined check lines format each table, so Windows PowerShell shows all of them.
+
 ### Removed
 
 - `tests/SecretBank.LanWatch.Tests`, the console test program. Its checks moved unchanged into `tests/SecretBank.Tests` (`LanWatchTests`, `SecretTraceTests`).

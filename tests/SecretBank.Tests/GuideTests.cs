@@ -140,6 +140,90 @@ public sealed class GuideTests
         StringAssert.Contains(readme, "-DefaultInboundAction Block -LogBlocked True");
     }
 
+    // Bitwarden's Edge Add-ons ID and update URL, from https://bitwarden.com/help/deploy-browser-extensions-with-intune/ (checked 2026-12-14).
+    private const string BitwardenEdgeId = "jbkfoedolllekgbhcbcoahefnbanhhlh";
+
+    [TestMethod]
+    public void EdgeSection_LocksOnlyTheBankAccount_WithTheAgreedAllowlist()
+    {
+        var readme = ReadRepoFile("README.md");
+        StringAssert.Contains(readme, "## 3. Edge and Bitwarden");
+
+        // The Bank lock is a user policy in the Bank hive, never a machine policy that would lock every account.
+        StringAssert.Contains(readme, @"Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge\URLBlocklist'; if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; Set-ItemProperty $k '1' '*'");
+        Assert.DoesNotContain(@"HKLM:\SOFTWARE\Policies\Microsoft\Edge\URLBlocklist", readme);
+        Assert.DoesNotContain(@"HKLM:\SOFTWARE\Policies\Microsoft\Edge\URLAllowlist", readme);
+
+        StringAssert.Contains(readme,
+            "foreach ($u in 'chase.com', 'schwab.com', 'paypal.com', 'americanexpress.com', 'bitwarden.com', 'microsoftedge.microsoft.com', 'edge://*')");
+        StringAssert.Contains(readme, "Set-ItemProperty $k DeveloperToolsAvailability 2; Set-ItemProperty $k BrowserSignin 0; Set-ItemProperty $k DownloadRestrictions 1");
+    }
+
+    [TestMethod]
+    public void EdgeSection_ForcesBitwardenForEveryAccount_AndAllowsItInBank()
+    {
+        var readme = ReadRepoFile("README.md");
+        StringAssert.Contains(readme, @"HKLM:\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist");
+        StringAssert.Contains(readme, $"'{BitwardenEdgeId};https://edge.microsoft.com/extensionwebstorebase/v1/crx'");
+        StringAssert.Contains(readme, $"Set-ItemProperty \"$k\\ExtensionInstallAllowlist\" '1' '{BitwardenEdgeId}'");
+        StringAssert.Contains(readme, "Set-ItemProperty \"$k\\ExtensionInstallBlocklist\" '1' '*'");
+        StringAssert.Contains(readme, "PasswordManagerEnabled 0");
+        StringAssert.Contains(readme, "winget install --id Bitwarden.Bitwarden --exact --source winget");
+    }
+
+    [TestMethod]
+    public void EdgeSection_LoadsAndUnloadsTheBankHive()
+    {
+        var readme = ReadRepoFile("README.md");
+        var load = readme.IndexOf(@"reg load HKU\SecretBankBank C:\Users\Bank\NTUSER.DAT", StringComparison.Ordinal);
+        var unload = readme.IndexOf(@"[gc]::Collect(); reg unload HKU\SecretBankBank", StringComparison.Ordinal);
+        Assert.IsGreaterThan(0, load, "The Bank hive is never loaded.");
+        Assert.IsGreaterThan(load, unload, "The Bank hive must be unloaded after it is loaded.");
+        StringAssert.Contains(readme, "Do not sign in to Bank until this succeeds");
+    }
+
+    [TestMethod]
+    public void PowerShellBlocks_NeverRecreateAnExistingRegistryKey()
+    {
+        // New-Item -Force on an existing registry key deletes its values (checked on Windows PowerShell 5.1),
+        // so every New-Item in the guide must run only when the key is missing.
+        foreach (var document in Documents)
+        {
+            foreach (var (line, body) in PowerShellBlocks(ReadRepoFile(document)))
+            {
+                foreach (var command in body.Where(l => l.Contains("New-Item ", StringComparison.Ordinal)))
+                {
+                    var guarded = Regex.Matches(command, @"if \(-not \(Test-Path [^)]+\)\) \{ New-Item ").Count;
+                    var all = Regex.Matches(command, @"New-Item ").Count;
+                    Assert.AreEqual(all, guarded, $"{document} line {line}: New-Item must be guarded by Test-Path: {command}");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void PowerShellBlocks_FormatEachTableOnACombinedCheckLine()
+    {
+        // Windows PowerShell drops the second table when two Get- statements share a line unless each is
+        // formatted (seen on Edwin's PC, 2026-12-14). Every Get- statement on such a line ends in Format-Table.
+        foreach (var document in Documents)
+        {
+            foreach (var (line, body) in PowerShellBlocks(ReadRepoFile(document)))
+            {
+                var statements = body.SelectMany(l => Regex.Split(l, @"; (?=Get-)")).Where(s => s.StartsWith("Get-", StringComparison.Ordinal)).ToArray();
+                if (statements.Length < 2)
+                {
+                    continue;
+                }
+
+                foreach (var statement in statements)
+                {
+                    StringAssert.EndsWith(statement.TrimEnd(), "| Format-Table -AutoSize", $"{document} line {line}: each part of a combined check needs Format-Table: {statement}");
+                }
+            }
+        }
+    }
+
     [TestMethod]
     public void LanWatchReadme_SaysItDoesNotRunOnTheUbuntuMonitor()
     {

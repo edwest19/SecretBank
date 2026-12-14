@@ -61,13 +61,16 @@ cd C:\Users\edwes\source\repos\SecretBank; dotnet test SecretBank.slnx -c Releas
 | SecretTrace rejects reversed/overlapping sessions, dropped packets, missing end record | `tools/SecretTrace/Session.cs`, `Program.cs` | `SecretTraceTests` |
 | Hardware: T460 vault on Windows 10 22H2 + ESU to October 12, 2027; Inspiron 3500 monitor on Ubuntu 24.04; no "Dell"/"Lenovo"/T420 left | README "Hardware", all guide documents | `GuideTests` |
 | Vault hardening: 13 numbered steps, one command per block plus a check with the expected result; Bank and Everyday are standard users; firewall logs dropped connections | README section 2 | `GuideTests.VaultSteps_*`, `PowerShellBlocks_HoldExactlyOneLine`, `PowerShellBlocks_ParseInWindowsPowerShell`. What the commands do on a PC: **not tested** |
+| Edge: Bank locked by user policies in its own hive (four banks, bitwarden.com, Edge Add-ons, edge://*); Bitwarden forced and Edge password saving off for all accounts; hive loaded then unloaded; registry keys never recreated | README section 3 | `GuideTests.EdgeSection_*`, `PowerShellBlocks_NeverRecreateAnExistingRegistryKey`, `PowerShellBlocks_FormatEachTableOnACombinedCheckLine`. On the T460: **not tested** |
 | Microsoft packages only; no network API | all `.csproj`, `tools/` | `RepositoryRulesTests` |
 
 ## Known gaps
 
 - The vault (Lenovo T460) cannot run Windows 11 supported; it relies on consumer ESU, which ends October 12, 2027. The README tells the owner to replace it before then.
 - The Ubuntu monitor's own setup steps are not written yet (planned: `feature/ubuntu-monitor`).
-- The Edge setup locks the whole machine to four bank sites, which breaks Bitwarden and everyday browsing. Planned: two Windows accounts, a Bank account locked by per-user policy and an Everyday account (branches `feature/edge-profiles`, `fix/baseline-script`).
+- `Set-SecretBankBaseline.ps1` still sets the four-site Edge lock for every account (machine policy). The README says not to run it; planned fix: `fix/baseline-script`.
+- Forced install of the Bitwarden extension may not apply on a Windows 10 PC that is not domain-joined (Microsoft Q&A reports); README 3.4 gives the manual install as a fallback.
+- SmartScreen cannot be enforced by policy on this unmanaged PC; the README asks the owner to check it in each account.
 - LanWatch is Windows-only and cannot run on the Ubuntu monitor; the monitor cannot see the vault's unicast traffic on the Netgear's switch.
 - No undo script; recovery is manual (README "Recovery").
 - The scripts' behaviour has no automated test; it is checked only by running them on a Windows PC.

@@ -163,7 +163,7 @@ Add-LocalGroupMember -Group Users -Member Bank, Everyday
 Check. Expect `Bank` and `Everyday` listed as `Enabled` `True`, and the Administrators group to hold **only** your administrator account (and the built-in `Administrator`, which should show `Enabled` `False`):
 
 ```powershell
-Get-LocalUser | Select-Object Name, Enabled; Get-LocalGroupMember -Group Administrators | Select-Object Name, PrincipalSource
+Get-LocalUser | Select-Object Name, Enabled | Format-Table -AutoSize; Get-LocalGroupMember -Group Administrators | Select-Object Name, PrincipalSource | Format-Table -AutoSize
 ```
 
 Undo: `Remove-LocalUser -Name Bank` (or `Everyday`) deletes that account. Its files under `C:\Users` stay until you delete them.
@@ -249,7 +249,7 @@ Start-Process windowsdefender://threatsettings
 Check. Expect `AntivirusEnabled`, `RealTimeProtectionEnabled` and `IsTamperProtected` `True`, a signature date of today, `PUAProtection` `1` and `EnableNetworkProtection` `1`:
 
 ```powershell
-Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AntivirusSignatureLastUpdated; Get-MpPreference | Select-Object PUAProtection, EnableNetworkProtection
+Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, IsTamperProtected, AntivirusSignatureLastUpdated | Format-Table -AutoSize; Get-MpPreference | Select-Object PUAProtection, EnableNetworkProtection | Format-Table -AutoSize
 ```
 
 ### Step 6. Memory integrity
@@ -295,7 +295,7 @@ Disable-NetFirewallRule -DisplayGroup 'File and Printer Sharing', 'Network Disco
 Check. Expect every profile `Enabled` `True`, `DefaultInboundAction` `Block`, `LogBlocked` `True`, and the connection `Public`:
 
 ```powershell
-Get-NetFirewallProfile | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction, LogBlocked, LogFileName; Get-NetConnectionProfile | Select-Object InterfaceAlias, NetworkCategory
+Get-NetFirewallProfile | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction, LogBlocked, LogFileName | Format-Table -AutoSize; Get-NetConnectionProfile | Select-Object InterfaceAlias, NetworkCategory | Format-Table -AutoSize
 ```
 
 Check the inbound rules that are still allowed on the Public profile. Each one should be something you recognise and need; turn off others with `Disable-NetFirewallRule -DisplayName '<name>'`:
@@ -365,7 +365,7 @@ Get-Service -Name Spooler | Select-Object Status, StartType
 This blocks **all** USB drives and memory cards, so you cannot copy files to or from the vault with them. Keyboards, mice and security keys are not storage and are not affected (not tested on the T460). Do this last, after anything you need to copy is copied.
 
 ```powershell
-New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' -Force | Out-Null; Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' Deny_All 1
+$k = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices'; if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; Set-ItemProperty $k Deny_All 1
 ```
 
 Check. Expect `1`; after a restart, a plugged-in USB drive should refuse to open. Undo: `Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' Deny_All`, then restart.
@@ -404,27 +404,140 @@ Restart-Computer
 
 After the restart, sign in to the **administrator** account and run each step's check again. Then sign in to **Bank** and confirm that an administrator task (for example, opening Device Manager) asks for the administrator's password.
 
-## 3. Restrict Microsoft Edge
+## 3. Edge and Bitwarden
 
-Install the official [Edge administrative templates](https://learn.microsoft.com/en-us/deployedge/configure-microsoft-edge): copy `msedge.admx` to `C:\Windows\PolicyDefinitions` and the matching language's `msedge.adml` to its language subfolder, for example `C:\Windows\PolicyDefinitions\en-US`.
+<!-- AI-generated (Claude): this section replaces the earlier machine-wide four-site Edge lock. -->
 
-In `gpedit.msc`, under **Computer Configuration > Administrative Templates > Microsoft Edge** (not the user-overridable default settings), enable:
+The vault has two everyday accounts from [step 1](#step-1-accounts-one-administrator-two-standard-users):
 
-- **Block access to a list of URLs** (`URLBlocklist`): add `*`.
-- **Allow access to a list of URLs** (`URLAllowlist`): add these four entries, one per line:
+| Account | Edge | Bitwarden |
+| --- | --- | --- |
+| **Bank** | Opens only the four banks, Bitwarden, the Edge Add-ons site and Edge's own `edge://` pages. No other extensions, no developer tools, no Edge sign-in, dangerous downloads blocked | Extension |
+| **Everyday** | Normal Edge: any site | Extension, and the desktop app (optional) |
+| Administrator | Normal Edge; use it only for maintenance | Extension |
 
-  ```text
-  chase.com
-  schwab.com
-  paypal.com
-  americanexpress.com
-  ```
+All accounts get the Bitwarden extension and have Edge's own password saving turned off, so passwords live only in Bitwarden. These are **machine** policies. The Bank account's limits are **user** policies, written into the Bank account's own registry hive, which a standard user cannot change. Microsoft documents every policy used here in the [Edge policy reference](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies); Bitwarden's extension ID and update URL come from [Bitwarden's deployment guide](https://bitwarden.com/help/deploy-browser-extensions-with-intune/).
 
-These URL policy host filters are broad exceptions for each domain and its subdomains, not four individual pages. The `[*.]` notation belongs to a different Edge policy filter format and should not be used for these URL lists. Consult [Edge URL filter formats](https://learn.microsoft.com/en-us/deployedge/edge-learnmmore-url-list-filter-format) and the [allowlist policy](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/urlallowlist); verify matching on the installed Edge version. Other domains used for sign-in, MFA, statements, or embedded content may be blocked. Do not add a domain until you have independently verified it with the institution; add only the narrowest necessary exception.
+**What this does not do.** The lock applies to Edge in the Bank account only. It does not stop another program in that account from using the network, and it does not limit the Everyday account. Do not bank from the Everyday account.
 
-Run `gpupdate /force`, restart Edge, and inspect `edge://policy` for the effective policies and errors. From the standard account, test the four official websites and an unrelated site that should be blocked; test relevant subdomains and complete sign-in and MFA without disclosing credentials to an unverified site. Edge-internal pages may need separate handling; consult Microsoft's policy documentation.
+Run steps 3.1–3.4 in the elevated Windows PowerShell window from section 2, signed in as the **administrator**.
 
-**Scope:** This policy applies to Edge, not other browsers, applications, DNS, or direct network connections. A user who can change machine policies or run another network-capable program can bypass it. Use a standard account, minimize installed applications, and use separately managed application/network controls if a device-wide outbound restriction is required. Keep Windows and Edge updates working.
+### Step 3.1. Prepare the accounts
+
+Sign in to **Bank** once, open Edge once, then **sign out** (not just lock). Do the same for **Everyday**. This creates their profiles. There is no command for this step.
+
+Check, as administrator. Expect both `C:\Users\Bank` and `C:\Users\Everyday`:
+
+```powershell
+Get-ChildItem C:\Users | Select-Object Name
+```
+
+### Step 3.2. All accounts: Bitwarden, and no Edge password saving
+
+3.2a. Install the Bitwarden extension in Edge for every account, from the Edge Add-ons website:
+
+```powershell
+$k = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist'; if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; Set-ItemProperty $k '1' 'jbkfoedolllekgbhcbcoahefnbanhhlh;https://edge.microsoft.com/extensionwebstorebase/v1/crx'
+```
+
+3.2b. Turn off Edge's own password saving:
+
+```powershell
+Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' PasswordManagerEnabled 0
+```
+
+Check. Expect `PasswordManagerEnabled` `0` and value `1` holding the Bitwarden ID and update URL:
+
+```powershell
+Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' | Select-Object PasswordManagerEnabled | Format-Table -AutoSize; Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist' | Select-Object '1' | Format-Table -AutoSize
+```
+
+### Step 3.3. Bank account: lock Edge
+
+**Bank must be signed out** for this step (restart the vault first if unsure).
+
+3.3a. Open the Bank account's registry hive. Expect `The operation completed successfully.` If Windows says the file is in use, Bank is still signed in: restart, sign in as administrator, and try again:
+
+```powershell
+reg load HKU\SecretBankBank C:\Users\Bank\NTUSER.DAT
+```
+
+3.3b. Block every site:
+
+```powershell
+$k = 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge\URLBlocklist'; if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; Set-ItemProperty $k '1' '*'
+```
+
+3.3c. Allow the four banks, Bitwarden, the Edge Add-ons site and Edge's own pages. Each entry also allows its subdomains (see [filter formats](https://learn.microsoft.com/en-us/deployedge/edge-learnmmore-url-list-filter-format)); Microsoft advises against blocking `edge://` pages:
+
+```powershell
+$k = 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge\URLAllowlist'; if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; $i = 0; foreach ($u in 'chase.com', 'schwab.com', 'paypal.com', 'americanexpress.com', 'bitwarden.com', 'microsoftedge.microsoft.com', 'edge://*') { $i++; Set-ItemProperty $k "$i" $u }
+```
+
+3.3d. Block every extension except Bitwarden:
+
+```powershell
+$k = 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge'; if (-not (Test-Path "$k\ExtensionInstallBlocklist")) { New-Item "$k\ExtensionInstallBlocklist" -Force | Out-Null }; Set-ItemProperty "$k\ExtensionInstallBlocklist" '1' '*'; if (-not (Test-Path "$k\ExtensionInstallAllowlist")) { New-Item "$k\ExtensionInstallAllowlist" -Force | Out-Null }; Set-ItemProperty "$k\ExtensionInstallAllowlist" '1' 'jbkfoedolllekgbhcbcoahefnbanhhlh'
+```
+
+3.3e. No developer tools (`2`), no Edge sign-in or sync (`0`), and block dangerous downloads (`1`; bank statements still download):
+
+```powershell
+$k = 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge'; Set-ItemProperty $k DeveloperToolsAvailability 2; Set-ItemProperty $k BrowserSignin 0; Set-ItemProperty $k DownloadRestrictions 1
+```
+
+Check. Expect `DeveloperToolsAvailability` `2`, `BrowserSignin` `0`, `DownloadRestrictions` `1`, and four subkeys: `ExtensionInstallAllowlist` (the Bitwarden ID), `ExtensionInstallBlocklist` (`*`), `URLAllowlist` (the seven entries) and `URLBlocklist` (`*`):
+
+```powershell
+Get-ItemProperty 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge' | Select-Object DeveloperToolsAvailability, BrowserSignin, DownloadRestrictions | Format-Table -AutoSize; Get-ChildItem 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge' | Format-Table -AutoSize
+```
+
+3.3f. **Close the hive.** Expect `The operation completed successfully.` If it says access is denied, close this PowerShell window, open a new elevated one, and run the line again. **Do not sign in to Bank until this succeeds**; an open hive makes Windows give Bank a temporary profile:
+
+```powershell
+[gc]::Collect(); reg unload HKU\SecretBankBank
+```
+
+### Step 3.4. Bank account: check from the inside
+
+Sign in to **Bank** and open Edge.
+
+1. Go to `edge://policy`. Expect the policies from 3.3 listed as applying to the **user**, the policies from 3.2 as applying to the **device** (machine), and every **Status** `OK`.
+2. Go to `https://www.chase.com`: it opens. Go to `https://www.example.com`: Edge says it is blocked.
+3. Open the extensions menu (puzzle-piece icon): **Bitwarden** is there. If it has not appeared after you restart Edge and wait a few minutes, install it by hand: go to `https://microsoftedge.microsoft.com/addons/detail/jbkfoedolllekgbhcbcoahefnbanhhlh` and choose **Get**. Microsoft's policy documentation reports that forced installs on Windows 10 PCs that are not domain-joined may not apply.
+4. Go to `edge://settings/privacy` and confirm **Microsoft Defender SmartScreen** is on. (The policy that forces it only works on managed PCs, so check it here in each account.)
+
+Then, in a **normal** (not elevated) PowerShell window in the Bank account, try to change a policy. Expect an error saying registry access is not allowed. If instead it succeeds, run `Remove-ItemProperty 'HKCU:\Software\Policies\Microsoft\Edge' SecretBankWriteTest` and stop: the Bank account can change its own limits.
+
+```powershell
+New-ItemProperty 'HKCU:\Software\Policies\Microsoft\Edge' -Name SecretBankWriteTest -Value 1
+```
+
+**If a bank page breaks:** banks sometimes sign you in or show statements from another domain. When Edge says a page is blocked, note the domain. Add it to `URLAllowlist` (repeat 3.3a, add it as the next number with `Set-ItemProperty`, then 3.3f) **only after you confirm with the bank** that the domain is theirs. Never add a domain because a page or email asks you to.
+
+### Step 3.5. Bitwarden
+
+1. In each account, click the Bitwarden extension and sign in. Use a long master password that you use nowhere else.
+2. Turn on two-step login for your Bitwarden account, from the web vault at `https://vault.bitwarden.com` (allowed in Bank): see [Bitwarden's two-step login guide](https://bitwarden.com/help/setup-two-step-login/). Keep its recovery code on paper with the BitLocker recovery key.
+3. Optional, **Everyday account only**: install the Bitwarden desktop app. In a normal PowerShell window signed in as Everyday (if `winget` is not recognised, wait a few minutes after the first sign-in and try again):
+
+```powershell
+winget install --id Bitwarden.Bitwarden --exact --source winget
+```
+
+Check. Expect `Bitwarden` with a version number:
+
+```powershell
+winget list --id Bitwarden.Bitwarden --exact
+```
+
+### Undo
+
+As administrator, with Bank signed out: run 3.3a, then delete the Bank limits with the line below, then 3.3f. To remove the all-accounts policies, delete `ExtensionInstallForcelist` and `PasswordManagerEnabled` under `HKLM:\SOFTWARE\Policies\Microsoft\Edge`.
+
+```powershell
+Remove-Item 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge' -Recurse
+```
 
 ## Optional setup script
 
