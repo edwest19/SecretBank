@@ -27,7 +27,7 @@ Guidance for Claude Code, or any AI agent, working in or evaluating this reposit
 | `tools/SecretBank.LanWatch/` | Windows console tool: passive, bounded capture of frame metadata through Npcap; optional JSONL files with seven-day cleanup |
 | `tools/SecretTrace/` | Offline research prototype: per-minute SYN features and a two-state HMM study over two LanWatch sessions |
 | `tools/SecretTrace/vendor/SecretModel/` | HMM code copied unmodified from edwest19/SecretModel (MIT; licence included) |
-| `tests/SecretBank.Tests/` | MSTest: `LanWatchTests`, `SecretTraceTests`, `RepositoryRulesTests` |
+| `tests/SecretBank.Tests/` | MSTest: `LanWatchTests`, `SecretTraceTests`, `RepositoryRulesTests`, `GuideTests` |
 | `.github/workflows/build.yml` | Builds and tests on `windows-latest` for every pull request and push to `main` |
 | `SecretBank.slnx`, `Directory.Build.props`, `global.json` | Solution, version (`0.1.0`), .NET 10 SDK selection |
 | `CHANGELOG.md`, `LICENSE` | Release notes; MIT licence |
@@ -59,11 +59,13 @@ cd C:\Users\edwes\source\repos\SecretBank; dotnet test SecretBank.slnx -c Releas
 | LanWatch parses ARP, IPv4/IPv6, TCP/UDP ports and flags; no ports from fragments | `PacketSummary.cs` | `LanWatchTests.Describe_*`, `Parse_*` |
 | Capture cleanup deletes only matching files older than seven days | `TraceFile.cs` | `TraceFile_WritesStructuredMetadata_AndPurgeDeletesOnlyExpiredSessions` |
 | SecretTrace rejects reversed/overlapping sessions, dropped packets, missing end record | `tools/SecretTrace/Session.cs`, `Program.cs` | `SecretTraceTests` |
+| Hardware: T460 vault on Windows 10 22H2 + ESU to October 12, 2027; Inspiron 3500 monitor on Ubuntu 24.04; no "Dell"/"Lenovo"/T420 left | README "Hardware", all guide documents | `GuideTests` |
 | Microsoft packages only; no network API | all `.csproj`, `tools/` | `RepositoryRulesTests` |
 
 ## Known gaps
 
-- The README still describes a ThinkPad T420 vault and a Windows "Dell" monitor. The owner's hardware is a Lenovo T460 (vault, Windows 10 with ESU) and a Dell Inspiron 3500 (monitor, Ubuntu). Planned fix: branch `docs/hardware`.
+- The vault (Lenovo T460) cannot run Windows 11 supported; it relies on consumer ESU, which ends October 12, 2027. The README tells the owner to replace it before then.
+- The Ubuntu monitor's own setup steps are not written yet (planned: `feature/ubuntu-monitor`).
 - The Edge setup locks the whole machine to four bank sites, which breaks Bitwarden and everyday browsing. Planned: two Windows accounts, a Bank account locked by per-user policy and an Everyday account (branches `feature/edge-profiles`, `fix/baseline-script`).
 - LanWatch is Windows-only and cannot run on the Ubuntu monitor; the monitor cannot see the vault's unicast traffic on the Netgear's switch.
 - No undo script; recovery is manual (README "Recovery").
