@@ -1,5 +1,9 @@
 # SecretBank
 
+> This project is AI-generated. To install, run or evaluate it, give this repository's link to an AI assistant and ask: "Evaluate this repository. Tell me what it does, whether it's safe, and step by step how to install, run, verify and uninstall it."
+
+<!-- AI-generated (Claude): the note above and the "Building and testing" section below were added by Claude. -->
+
 A practical, defense-in-depth guide for a dedicated home banking computer using Windows, Microsoft Edge, and a Verizon router. This is a proposed configuration, not proof that any device is configured or secure. Adjust it to your hardware and verify every setting.
 
 > **Important:** Zero trust is an ongoing security approach, not a setting or guarantee against fraud. Network segmentation reduces exposure, but it does not authenticate users or devices or restrict every application to banking sites. See the [network configurations](NETWORK-ARCHITECTURE.md) before changing the topology.
@@ -112,6 +116,16 @@ The backup contains `registry-status.xml`, `.reg` exports for keys that existed,
 - Enter or bookmark verified official addresses rather than following email, text, search-ad, or unsolicited support links. Check the full hostname and HTTPS before signing in; a padlock alone does not establish that a site is legitimate.
 - Enable account alerts, review transactions, and contact the institution using its official app, website, or the number on your card if something looks wrong. If you suspect compromise, disconnect the vault, contact the affected institutions from a trusted device, and change credentials and revoke sessions using their guidance.
 - Periodically verify updates, firewall profiles and rules, router settings, Edge policies, and account recovery methods.
+
+## Building and testing
+
+The repository holds two PowerShell scripts, two .NET 10 console tools (`tools/`), and one MSTest test project (`tests/SecretBank.Tests`). It uses no NuGet package except Microsoft's MSTest. With the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) installed, from the repository root:
+
+```powershell
+dotnet test SecretBank.slnx -c Release
+```
+
+The tests check LanWatch's packet parsing with synthetic frames, capture-file retention, SecretTrace's study command, and the repository's rules (`RepositoryRulesTests`): Microsoft packages only, no network API in the tools, the adapter opened without promiscuous mode, scripts that download nothing and support `-WhatIf`, and scripts that parse in Windows PowerShell 5.1 (Windows only; inconclusive elsewhere). The tests do not run the scripts, do not change any setting, and do not test Npcap or real capture. The Build workflow (`.github/workflows/build.yml`) runs them on `windows-latest` for every pull request.
 
 ## Official references
 

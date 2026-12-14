@@ -1,0 +1,13 @@
+<!--
+  AI-GENERATED CODE: This file was written by Claude (Anthropic), following
+  Directory.Build.props in edwest19/SecretLead.
+  SecretBank is a project built with AI-generated code; see README.md.
+
+  Settings shared by every project in the solution.
+  Version is SecretBank's version. CHANGELOG.md must have an entry for it once it is released.
+-->
+<Project>
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>
