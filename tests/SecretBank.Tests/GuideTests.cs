@@ -225,6 +225,76 @@ public sealed class GuideTests
     }
 
     [TestMethod]
+    public void BashBlocks_HoldExactlyOneLine()
+    {
+        var count = 0;
+        foreach (var document in Documents)
+        {
+            foreach (var (line, body) in FencedBlocks(ReadRepoFile(document), "bash"))
+            {
+                count++;
+                Assert.HasCount(1, body.Where(l => l.Length > 0), $"{document} line {line}: a bash block must hold exactly one command line.");
+            }
+        }
+
+        Assert.IsGreaterThan(15, count, "Expected the monitor section's bash blocks.");
+    }
+
+    private static string MonitorSection()
+    {
+        var readme = ReadRepoFile("README.md").Replace("\r\n", "\n");
+        var start = readme.IndexOf("## 5. The monitor (Ubuntu on the Inspiron 3500)", StringComparison.Ordinal);
+        Assert.IsGreaterThan(0, start, "README has no monitor section.");
+        var end = readme.IndexOf("\n## ", start + 5, StringComparison.Ordinal);
+        return readme[start..end];
+    }
+
+    [TestMethod]
+    public void MonitorSection_VaultSendsTheLog_AndOpensNothingInbound()
+    {
+        // The vault pushes its log; no step opens an inbound port or service on the vault.
+        Assert.DoesNotContain("New-NetFirewallRule", ReadRepoFile("README.md"), "The guide must not add inbound firewall rules on the vault.");
+        Assert.DoesNotContain("Enable-NetFirewallRule", ReadRepoFile("README.md"));
+        var monitor = MonitorSection();
+        StringAssert.Contains(monitor, "| sftp -i \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog\" -b - vaultlog@192.168.20.11");
+        StringAssert.Contains(monitor, "Copy-Item \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog.pub\" E:\\");
+        Assert.DoesNotContain("Copy-Item \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog\" ", monitor, "Only the public key may leave the vault.");
+    }
+
+    [TestMethod]
+    public void MonitorSection_SshAcceptsOnlyTheVaultsKey_ForFileTransferOnly()
+    {
+        var monitor = MonitorSection();
+        foreach (var line in new[]
+                 {
+                     "PasswordAuthentication no", "KbdInteractiveAuthentication no", "PermitRootLogin no", "AllowUsers vaultlog",
+                     "Match User vaultlog", "ForceCommand internal-sftp -d /", "ChrootDirectory /srv/vaultlog", "AllowTcpForwarding no",
+                 })
+        {
+            StringAssert.Contains(monitor, line);
+        }
+
+        StringAssert.Contains(monitor, "sudo ufw default deny incoming");
+        StringAssert.Contains(monitor, "sudo ufw allow from 192.168.20.10 to any port 22 proto tcp");
+        Assert.DoesNotContain("ufw allow 22", monitor);
+        Assert.DoesNotContain("ufw allow ssh", monitor);
+        StringAssert.Contains(monitor, "sudo chown root:root /srv/vaultlog");
+    }
+
+    [TestMethod]
+    public void MonitorSection_OnlyListens_NeverScans()
+    {
+        var monitor = MonitorSection();
+        foreach (var active in new[] { "nmap", "arp-scan", "ping ", "masscan", "hping" })
+        {
+            Assert.DoesNotContain(active, monitor, $"The monitor section must not send probes ({active}).");
+        }
+
+        StringAssert.Contains(monitor, "sudo tcpdump -i enp1s0 -n -e arp");
+        StringAssert.Contains(monitor, "It does **not** see the vault's traffic to banks or to the internet.");
+    }
+
+    [TestMethod]
     public void LanWatchReadme_SaysItDoesNotRunOnTheUbuntuMonitor()
     {
         StringAssert.Contains(ReadRepoFile("tools", "SecretBank.LanWatch", "README.md"), "it does not run on the Ubuntu monitor");

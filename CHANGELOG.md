@@ -27,6 +27,8 @@ All notable changes to SecretBank are recorded here. The format follows [Keep a 
 - `Set-SecretBankBaseline.ps1` is rewritten to match README sections 2 and 3. It no longer sets a machine-wide Edge URL lock; it applies steps 2, 3, 5b, 7, 8, 3.2 and the Bank account's lock (3.3), with `-DisableWiFi`, `-DisablePrinting` and `-DenyRemovableStorage` for steps 9–11. It refuses to run over a machine-wide Edge URL list, differing Edge list values, or an existing backup folder. Its backup is now `backup.json` (every previous value) plus `firewall.wfw`.
 - README "Setup script" replaces "Optional setup script" and "Recovery": what the script covers, how to copy it to the vault by USB (no execution-policy bypass), preview, run and undo.
 
+- README section 5 "The monitor (Ubuntu on the Inspiron 3500)": install Ubuntu 24.04 LTS from a hash-checked ISO with disk encryption, updates, `ufw` (deny incoming), Wi-Fi off, passive `tcpdump` watching (ARP, the vault's visible traffic, connection attempts to the monitor), and receiving the vault's firewall log. The vault **sends** the log over SFTP with its own key; the monitor accepts SSH only from the vault's address, keys only, SFTP-only, locked into `/srv/vaultlog`. Adds `awk` commands to count and list dropped connections. Every bash block is one line, and `GuideTests` checks that, the SSH limits, and that no step scans or opens the vault to inbound connections.
+
 ### Added (setup script)
 
 - `Undo-SecretBankBaseline.ps1` restores every setting from a backup folder, and `SecretBankBaseline.psm1` holds the shared settings list and helpers.

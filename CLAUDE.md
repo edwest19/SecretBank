@@ -20,7 +20,7 @@ Guidance for Claude Code, or any AI agent, working in or evaluating this reposit
 
 | Path | What it is |
 | --- | --- |
-| `README.md` | The spec and the step-by-step guide: hardware checks, router, vault hardening (13 steps), Edge, monitoring |
+| `README.md` | The spec and the step-by-step guide: hardware checks, router, vault hardening (13 steps), Edge and Bitwarden, setup script, the Ubuntu monitor (section 5) |
 | `NETWORK-ARCHITECTURE.md` | Interim (Netgear) and future (Netgate) network designs, limits, and verification tests |
 | `Set-SecretBankBaseline.ps1` | Applies README steps 2, 3, 5b, 7, 8, 3.2 and 3.3 (optionally 9–11) in one run, after saving `backup.json` and `firewall.wfw` |
 | `Undo-SecretBankBaseline.ps1` | Restores every setting from a backup folder made by the current `Set-SecretBankBaseline.ps1` (not SMB1) |
@@ -65,12 +65,13 @@ cd C:\Users\edwes\source\repos\SecretBank; dotnet test SecretBank.slnx -c Releas
 | Hardware: T460 vault on Windows 10 22H2 + ESU to October 12, 2027; Inspiron 3500 monitor on Ubuntu 24.04; no "Dell"/"Lenovo"/T420 left | README "Hardware", all guide documents | `GuideTests` |
 | Vault hardening: 13 numbered steps, one command per block plus a check with the expected result; Bank and Everyday are standard users; firewall logs dropped connections | README section 2 | `GuideTests.VaultSteps_*`, `PowerShellBlocks_HoldExactlyOneLine`, `PowerShellBlocks_ParseInWindowsPowerShell`. What the commands do on a PC: **not tested** |
 | Edge: Bank locked by user policies in its own hive (four banks, bitwarden.com, Edge Add-ons, edge://*); Bitwarden forced and Edge password saving off for all accounts; hive loaded then unloaded; registry keys never recreated | README section 3 | `GuideTests.EdgeSection_*`, `PowerShellBlocks_NeverRecreateAnExistingRegistryKey`, `PowerShellBlocks_FormatEachTableOnACombinedCheckLine`. On the T460: **not tested** |
+| Monitor: Ubuntu 24.04 installed with disk encryption; ufw denies incoming; passive tcpdump only; SSH accepts only the vault's address and key, SFTP-only, chrooted; the vault pushes its firewall log and opens nothing inbound | README section 5 | `GuideTests.MonitorSection_*`, `BashBlocks_HoldExactlyOneLine`. On the Inspiron: **not tested** |
 | Microsoft packages only; no network API | all `.csproj`, `tools/` | `RepositoryRulesTests` |
 
 ## Known gaps
 
 - The vault (Lenovo T460) cannot run Windows 11 supported; it relies on consumer ESU, which ends October 12, 2027. The README tells the owner to replace it before then.
-- The Ubuntu monitor's own setup steps are not written yet (planned: `feature/ubuntu-monitor`).
+- The monitor section (README 5) has not been run on the Inspiron or on any Ubuntu machine; its bash commands are checked only for one-line blocks and content. The vault's sftp command is not tested against a server.
 - Forced install of the Bitwarden extension may not apply on a Windows 10 PC that is not domain-joined (Microsoft Q&A reports); README 3.4 gives the manual install as a fallback.
 - SmartScreen cannot be enforced by policy on this unmanaged PC; the README asks the owner to check it in each account.
 - LanWatch is Windows-only and cannot run on the Ubuntu monitor; the monitor cannot see the vault's unicast traffic on the Netgear's switch.
