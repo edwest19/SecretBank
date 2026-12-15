@@ -139,6 +139,24 @@ public sealed class RepositoryRulesTests
     }
 
     [TestMethod]
+    public void PowerShellScripts_NeverRecreateAnExistingRegistryKey()
+    {
+        // New-Item -Force on an existing registry key deletes its values, so scripts create registry keys
+        // only when missing (or through the .NET registry API, as SecretBankBaseline.psm1 does).
+        var registryPath = new Regex(@"HKLM:|HKCU:|Registry::|\$hkcu\b", RegexOptions.IgnoreCase);
+        foreach (var script in Scripts())
+        {
+            var lines = File.ReadAllLines(script);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Contains("New-Item ", StringComparison.Ordinal) && registryPath.IsMatch(lines[i]))
+                {
+                    StringAssert.Contains(lines[i], "if (-not (Test-Path", $"{Path.GetFileName(script)} line {i + 1} may recreate an existing registry key: {lines[i].Trim()}");
+                }
+            }
+        }
+    }
+    [TestMethod]
     public void Readme_OpensWithTheAiReaderNote()
     {
         var readme = ReadRepoFile("README.md");
@@ -184,7 +202,9 @@ public sealed class RepositoryRulesTests
     private static List<string> Scripts()
     {
         var root = RepoRoot();
-        var scripts = Directory.EnumerateFiles(root, "*.ps1", SearchOption.AllDirectories).Where(f => !IsBuildOutput(root, f)).ToList();
+        var scripts = Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
+            .Where(f => f.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".psm1", StringComparison.OrdinalIgnoreCase))
+            .Where(f => !IsBuildOutput(root, f)).ToList();
         Assert.IsNotEmpty(scripts, "Expected to find the repository's PowerShell scripts.");
         return scripts;
     }
