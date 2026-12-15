@@ -81,6 +81,8 @@ Ubuntu 24.04 LTS is a long-term support release; see Canonical's [release cycle]
 
 ## Before you begin
 
+**Print [CHECKLIST.md](CHECKLIST.md)**: it puts every step below in a safe order, from bare machines to the first bank sign-in, with space to write results. <!-- AI-generated (Claude): checklist link added. -->
+
 - Have local physical access, an administrator account, router credentials, and a recovery plan before changing settings. Back up important data and keep the BitLocker recovery key offline in a secure place. Make changes one at a time so they can be reversed if banking or updates stop working.
 - Install Windows and Edge from trusted official sources. Update Windows, Edge, security software, router firmware, and supported device firmware. Verify updates continue working after hardening.
 
