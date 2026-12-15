@@ -66,6 +66,36 @@ internal static class TestHelper
         return process.ExitCode == 0 ? "" : $"exit {process.ExitCode}: {output}";
     }
 
+    /// <summary>
+    /// Runs a script file in Windows PowerShell 5.1 under the computer's own execution policy, and returns
+    /// its exit code and combined output, or null when Windows PowerShell is not available.
+    /// </summary>
+    public static (int ExitCode, string Output)? RunWindowsPowerShellFile(string script, params string[] arguments)
+    {
+        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!OperatingSystem.IsWindows() || !File.Exists(powershell))
+        {
+            return null;
+        }
+
+        var start = new System.Diagnostics.ProcessStartInfo(powershell)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-File", script }.Concat(arguments))
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return (process.ExitCode, stdout + stderr.Result);
+    }
+
     /// <summary>The contents of every ```powershell fenced block in a Markdown text, with the line it starts on.</summary>
     public static List<(int Line, string[] Lines)> PowerShellBlocks(string markdown)
     {

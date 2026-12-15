@@ -24,6 +24,15 @@ All notable changes to SecretBank are recorded here. The format follows [Keep a 
 - Guide commands create a registry key only when it is missing; `New-Item -Force` on an existing key deletes its values. Vault step 11 is changed the same way.
 - Combined check lines format each table, so Windows PowerShell shows all of them.
 
+- `Set-SecretBankBaseline.ps1` is rewritten to match README sections 2 and 3. It no longer sets a machine-wide Edge URL lock; it applies steps 2, 3, 5b, 7, 8, 3.2 and the Bank account's lock (3.3), with `-DisableWiFi`, `-DisablePrinting` and `-DenyRemovableStorage` for steps 9–11. It refuses to run over a machine-wide Edge URL list, differing Edge list values, or an existing backup folder. Its backup is now `backup.json` (every previous value) plus `firewall.wfw`.
+- README "Setup script" replaces "Optional setup script" and "Recovery": what the script covers, how to copy it to the vault by USB (no execution-policy bypass), preview, run and undo.
+
+### Added (setup script)
+
+- `Undo-SecretBankBaseline.ps1` restores every setting from a backup folder, and `SecretBankBaseline.psm1` holds the shared settings list and helpers.
+- `BaselineScriptTests`: a module test that needs no admin rights (settings list; record, set and restore on a throwaway HKCU key), and an apply/`-WhatIf`/undo test that runs only on GitHub-hosted runners and checks Undo restores the exact snapshot.
+- `RepositoryRulesTests` checks `.psm1` files too, and refuses `New-Item` on a registry path without a `Test-Path` guard.
+
 ### Removed
 
 - `tests/SecretBank.LanWatch.Tests`, the console test program. Its checks moved unchanged into `tests/SecretBank.Tests` (`LanWatchTests`, `SecretTraceTests`).

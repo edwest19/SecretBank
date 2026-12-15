@@ -14,7 +14,7 @@ Guidance for Claude Code, or any AI agent, working in or evaluating this reposit
 - **Scripts download and run nothing from the internet.** Scripts that change a computer (`Set-`, `Rename-`, `Undo-`, `Install-`, `Enable-`, `Disable-`) must require an elevated window and support `-WhatIf`. Enforced by `RepositoryRulesTests`.
 - **Never commit captures, keys, passwords, router exports or backups.** `.jsonl` files are rejected by `RepositoryRulesTests`.
 - Never weaken, skip or delete a test to make it pass. Never guess: facts come from the code, a log, or a cited official source.
-- Mark AI-written code: a header naming Claude in files Claude writes, and `AI-generated (Claude):` on lines Claude changes in files it didn't write. The two PowerShell scripts and the tools were generated earlier by GitHub Copilot and say so.
+- Mark AI-written code: a header naming Claude in files Claude writes, and `AI-generated (Claude):` on lines Claude changes in files it didn't write. `Rename-SecretBankComputer.ps1` and the tools were generated earlier by GitHub Copilot and say so; `Set-SecretBankBaseline.ps1` was rewritten by Claude.
 
 ## Layout
 
@@ -22,12 +22,15 @@ Guidance for Claude Code, or any AI agent, working in or evaluating this reposit
 | --- | --- |
 | `README.md` | The spec and the step-by-step guide: hardware checks, router, vault hardening (13 steps), Edge, monitoring |
 | `NETWORK-ARCHITECTURE.md` | Interim (Netgear) and future (Netgate) network designs, limits, and verification tests |
-| `Set-SecretBankBaseline.ps1` | Applies the Windows baseline on the banking computer (spooler, USB storage, UAC, firewall, Edge URL lists), with a backup first |
+| `Set-SecretBankBaseline.ps1` | Applies README steps 2, 3, 5b, 7, 8, 3.2 and 3.3 (optionally 9–11) in one run, after saving `backup.json` and `firewall.wfw` |
+| `Undo-SecretBankBaseline.ps1` | Restores every setting from a backup folder made by the current `Set-SecretBankBaseline.ps1` (not SMB1) |
+| `SecretBankBaseline.psm1` | Shared by both scripts: the list of registry settings, recording and restoring values, mounting the Bank hive |
 | `Rename-SecretBankComputer.ps1` | Renames the local, non-domain computer |
 | `tools/SecretBank.LanWatch/` | Windows console tool: passive, bounded capture of frame metadata through Npcap; optional JSONL files with seven-day cleanup |
 | `tools/SecretTrace/` | Offline research prototype: per-minute SYN features and a two-state HMM study over two LanWatch sessions |
 | `tools/SecretTrace/vendor/SecretModel/` | HMM code copied unmodified from edwest19/SecretModel (MIT; licence included) |
-| `tests/SecretBank.Tests/` | MSTest: `LanWatchTests`, `SecretTraceTests`, `RepositoryRulesTests`, `GuideTests` |
+| `tests/SecretBank.Tests/` | MSTest: `LanWatchTests`, `SecretTraceTests`, `RepositoryRulesTests`, `GuideTests`, `BaselineScriptTests` |
+| `tests/SecretBank.Tests/Scripts/` | `Test-BaselineModule.ps1` (no admin; own HKCU only) and `Test-BaselineApplyUndo.ps1` (**changes system settings**; run only on GitHub-hosted runners) |
 | `.github/workflows/build.yml` | Builds and tests on `windows-latest` for every pull request and push to `main` |
 | `SecretBank.slnx`, `Directory.Build.props`, `global.json` | Solution, version (`0.1.0`), .NET 10 SDK selection |
 | `CHANGELOG.md`, `LICENSE` | Release notes; MIT licence |
@@ -52,8 +55,8 @@ cd C:\Users\edwes\source\repos\SecretBank; dotnet test SecretBank.slnx -c Releas
 
 | README statement | Code | Tests |
 | --- | --- | --- |
-| Baseline script backs up first, then disables spooler, denies removable storage, sets UAC, firewall default-inbound block, Edge URL lists | `Set-SecretBankBaseline.ps1` | `PowerShellScripts_*` (parse, no download, `-WhatIf`). Behaviour itself: **not tested** |
-| Baseline refuses conflicting existing Edge list values | `Set-SecretBankBaseline.ps1` `Assert-CompatibleList` | **not tested** |
+| Setup script applies steps 2, 3, 5b, 7, 8, 3.2, 3.3 (and 9–11 with switches) after a backup; `-WhatIf` changes nothing; Undo restores the exact previous state | `Set-SecretBankBaseline.ps1`, `Undo-SecretBankBaseline.ps1`, `SecretBankBaseline.psm1` | `BaselineScriptTests.ApplyThenUndo_RestoresEverySetting_OnADisposableRunner` (CI only), `Module_SettingsAndRoundTrip_WithoutAdministratorRights`, `PowerShellScripts_*`. On the T460: **not tested** |
+| Setup script refuses differing Edge list values, a machine-wide Edge URL list, or an existing backup folder | `Get-SecretBankListConflicts`, `Test-SecretBankMachineEdgeLock` | `Test-BaselineModule.ps1` (list conflicts), `Test-BaselineApplyUndo.ps1` (existing backup folder). Machine-wide list refusal: **not tested** |
 | Rename script refuses domain-joined computers and validates names | `Rename-SecretBankComputer.ps1` | `PowerShellScripts_*`. Behaviour: **not tested** |
 | LanWatch is passive: no promiscuous mode, 96-byte snap length, sends nothing | `tools/SecretBank.LanWatch/Npcap.cs` | `LanWatch_OpensTheAdapterWithoutPromiscuousMode`, `ToolsHaveNoNetworkAccess` |
 | LanWatch parses ARP, IPv4/IPv6, TCP/UDP ports and flags; no ports from fragments | `PacketSummary.cs` | `LanWatchTests.Describe_*`, `Parse_*` |
@@ -68,10 +71,8 @@ cd C:\Users\edwes\source\repos\SecretBank; dotnet test SecretBank.slnx -c Releas
 
 - The vault (Lenovo T460) cannot run Windows 11 supported; it relies on consumer ESU, which ends October 12, 2027. The README tells the owner to replace it before then.
 - The Ubuntu monitor's own setup steps are not written yet (planned: `feature/ubuntu-monitor`).
-- `Set-SecretBankBaseline.ps1` still sets the four-site Edge lock for every account (machine policy). The README says not to run it; planned fix: `fix/baseline-script`.
 - Forced install of the Bitwarden extension may not apply on a Windows 10 PC that is not domain-joined (Microsoft Q&A reports); README 3.4 gives the manual install as a fallback.
 - SmartScreen cannot be enforced by policy on this unmanaged PC; the README asks the owner to check it in each account.
 - LanWatch is Windows-only and cannot run on the Ubuntu monitor; the monitor cannot see the vault's unicast traffic on the Netgear's switch.
-- No undo script; recovery is manual (README "Recovery").
-- The scripts' behaviour has no automated test; it is checked only by running them on a Windows PC.
+- The setup scripts are tested for real only on a GitHub Windows Server runner (English display names for firewall rule groups), not on Windows 10 or the T460. Undo cannot restore backups made by the earlier Copilot version (`registry-status.xml`).
 - No release workflow or `ReleaseRulesTests` yet.
