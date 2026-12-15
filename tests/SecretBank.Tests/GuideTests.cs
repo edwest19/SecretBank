@@ -19,6 +19,7 @@ public sealed class GuideTests
     [
         "README.md",
         "NETWORK-ARCHITECTURE.md",
+        "CHECKLIST.md", // AI-generated (Claude): the printable checklist is checked too.
         Path.Combine("tools", "SecretBank.LanWatch", "README.md"),
         Path.Combine("tools", "SecretTrace", "README.md"),
     ];
@@ -249,6 +250,58 @@ public sealed class GuideTests
         Assert.IsGreaterThan(0, start, $"README has no section '{heading}'.");
         var end = readme.IndexOf("\n## ", start + 5, StringComparison.Ordinal);
         return readme[start..end];
+    }
+
+    /// <summary>GitHub's heading anchor: lower case, punctuation removed, spaces to hyphens.</summary>
+    private static string Anchor(string heading) =>
+        new string(heading.Trim().ToLowerInvariant().Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-').ToArray()).Replace(' ', '-');
+
+    [TestMethod]
+    public void Checklist_EveryReadmeLinkPointsToARealHeading()
+    {
+        var readme = ReadRepoFile("README.md").Replace("\r\n", "\n");
+        var anchors = readme.Split('\n').Where(l => l.StartsWith("## ", StringComparison.Ordinal) || l.StartsWith("### ", StringComparison.Ordinal))
+            .Select(l => Anchor(l.TrimStart('#'))).ToHashSet();
+        var links = System.Text.RegularExpressions.Regex.Matches(ReadRepoFile("CHECKLIST.md"), @"\(README\.md#([^)]+)\)").Select(m => m.Groups[1].Value).ToArray();
+        Assert.IsGreaterThan(30, links.Length, "Expected the checklist to link its steps.");
+        foreach (var link in links)
+        {
+            Assert.Contains(link, anchors, $"CHECKLIST.md links to README.md#{link}, which is not a heading.");
+        }
+    }
+
+    [TestMethod]
+    public void Checklist_CoversEveryStep_InASafeOrder()
+    {
+        var checklist = ReadRepoFile("CHECKLIST.md").Replace("\r\n", "\n");
+        var required = Enumerable.Range(1, 13).Select(n => $"step-{n}-")
+            .Concat(new[] { "step-31-", "step-32-", "step-33-", "step-34-", "step-35-", "step-51-", "step-52-", "step-53-", "step-54-", "step-55-", "step-56-", "step-57-" })
+            .Concat(new[] { "#hardware", "#1-harden-the-verizon-cr1000a", "#1b-set-up-the-netgear-wndr4300v2", "#computer-names-and-lan-monitoring", "#setup-script-instead-of-typing-the-steps", "#4-safe-banking-routine", "#6-test-the-network" });
+        foreach (var anchor in required)
+        {
+            StringAssert.Contains(checklist, anchor.StartsWith('#') ? $"(README.md{anchor})" : $"(README.md#{anchor}", $"The checklist does not link {anchor}.");
+        }
+
+        foreach (var item in Enumerable.Range(1, 13).Select(n => $"N{n} ").Concat(Enumerable.Range(1, 14).Select(n => $"6.{n} ")))
+        {
+            StringAssert.Contains(checklist, item, $"The checklist does not list {item.Trim()}.");
+        }
+
+        int At(string text)
+        {
+            var at = checklist.IndexOf(text, StringComparison.Ordinal);
+            Assert.IsGreaterThanOrEqualTo(0, at, $"'{text}' is missing from the checklist.");
+            return at;
+        }
+
+        // The Bank and Everyday profiles exist before the Edge lock or the script needs them.
+        Assert.IsLessThan(At("(README.md#step-33-"), At("(README.md#step-31-"));
+        Assert.IsLessThan(At("Or the [setup script]"), At("(README.md#step-31-"));
+        // The log key leaves the vault by USB before step 11 turns USB drives off.
+        Assert.IsLessThan(At("(README.md#step-11-"), At("5.6h and 5.6i"));
+        // Hardening and tests come before the first bank sign-in.
+        Assert.IsLessThan(At("## H. First bank sign-in"), At("## G. Test the network"));
+        Assert.IsLessThan(At("## G. Test the network"), At("## E. Vault"));
     }
 
     [TestMethod]

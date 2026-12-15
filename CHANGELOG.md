@@ -32,6 +32,8 @@ All notable changes to SecretBank are recorded here. The format follows [Keep a 
 - README section 1b "Set up the Netgear WNDR4300v2": 13 numbered steps (wiring, sign-in, firmware, password, router mode, LAN and reservations, Wi-Fi and WPS PIN off, UPnP off, remote management off, no port forwards, WAN Setup, IPv6, backup), with each menu as named in the WNDR4300v2 user manual, and what stock firmware cannot do.
 - README section 6 "Test the network": 14 tests for the vault, the monitor, the Verizon side and Wi-Fi, one command each with the expected result; known weaknesses are recorded as gaps. NETWORK-ARCHITECTURE.md points to both sections.
 
+- `CHECKLIST.md`: one printable checklist, parts A–I, from bare machines to the first bank sign-in, linking each README step, with space for results. It puts the Bank and Everyday profiles before the Edge lock or setup script, the log key's USB copy before step 11, and the network tests before the first bank sign-in. `GuideTests` checks every link resolves to a README heading, every step is covered, and that order.
+
 ### Added (setup script)
 
 - `Undo-SecretBankBaseline.ps1` restores every setting from a backup folder, and `SecretBankBaseline.psm1` holds the shared settings list and helpers.

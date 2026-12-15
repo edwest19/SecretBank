@@ -21,6 +21,7 @@ Guidance for Claude Code, or any AI agent, working in or evaluating this reposit
 | Path | What it is |
 | --- | --- |
 | `README.md` | The spec and the step-by-step guide: hardware checks, Verizon router (1), Netgear (1b, steps N1–N13), vault hardening (2, 13 steps), Edge and Bitwarden (3), setup script, the Ubuntu monitor (5), network tests (6, 6.1–6.14) |
+| `CHECKLIST.md` | Printable checklist: every README step in a safe order (A–I), from bare machines to the first bank sign-in |
 | `NETWORK-ARCHITECTURE.md` | Interim (Netgear) and future (Netgate) network designs, limits, and verification tests |
 | `Set-SecretBankBaseline.ps1` | Applies README steps 2, 3, 5b, 7, 8, 3.2 and 3.3 (optionally 9–11) in one run, after saving `backup.json` and `firewall.wfw` |
 | `Undo-SecretBankBaseline.ps1` | Restores every setting from a backup folder made by the current `Set-SecretBankBaseline.ps1` (not SMB1) |
@@ -68,6 +69,7 @@ cd C:\Users\edwes\source\repos\SecretBank; dotnet test SecretBank.slnx -c Releas
 | Monitor: Ubuntu 24.04 installed with disk encryption; ufw denies incoming; passive tcpdump only; SSH accepts only the vault's address and key, SFTP-only, chrooted; the vault pushes its firewall log and opens nothing inbound | README section 5 | `GuideTests.MonitorSection_*`, `BashBlocks_HoldExactlyOneLine`. On the Inspiron: **not tested** |
 | Netgear: 13 steps (N1–N13), each menu as named in the WNDR4300v2 user manual (December 2014), with the safe state; stock-firmware limits stated | README section 1b | `GuideTests.NetgearSection_*`. On the router: **not tested** |
 | Network tests: 14 numbered tests, each with an expected result; vault-to-Verizon and router-management reachability recorded as gaps | README section 6 | `GuideTests.TestSection_*`, `PowerShellBlocks_*`, `BashBlocks_*`. On the vault and monitor: **not tested** |
+| Checklist: links every vault, Edge, Netgear, monitor and test step to a real README heading; profiles before the Edge lock or script, the log key before USB is turned off, tests before the first bank sign-in | `CHECKLIST.md` | `GuideTests.Checklist_*` |
 | Microsoft packages only; no network API | all `.csproj`, `tools/` | `RepositoryRulesTests` |
 
 ## Known gaps
