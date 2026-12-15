@@ -77,7 +77,7 @@ Record each result. If a check fails, fix it before continuing, or record it as 
 lscpu | grep 'Model name'; lsb_release -d
 ```
 
-Ubuntu 24.04 LTS is a long-term support release; see Canonical's [release cycle](https://ubuntu.com/about/release-cycle) for its support dates. Setting up the monitor is covered in its own section (planned).
+Ubuntu 24.04 LTS is a long-term support release; see Canonical's [release cycle](https://ubuntu.com/about/release-cycle) for its support dates. Setting up the monitor is covered in [section 5](#5-the-monitor-ubuntu-on-the-inspiron-3500).
 
 ## Before you begin
 
@@ -608,6 +608,207 @@ Then restart (step 13) and run every check in sections 2 and 3.
 - Enter or bookmark verified official addresses rather than following email, text, search-ad, or unsolicited support links. Check the full hostname and HTTPS before signing in; a padlock alone does not establish that a site is legitimate.
 - Enable account alerts, review transactions, and contact the institution using its official app, website, or the number on your card if something looks wrong. If you suspect compromise, disconnect the vault, contact the affected institutions from a trusted device, and change credentials and revoke sessions using their guidance.
 - Periodically verify updates, firewall profiles and rules, router settings, Edge policies, and account recovery methods.
+
+## 5. The monitor (Ubuntu on the Inspiron 3500)
+
+<!-- AI-generated (Claude): this section was added for the Ubuntu monitor. -->
+
+The monitor does two jobs:
+
+1. **Watches the banking LAN** with `tcpdump`, passively. On the Netgear's switch it sees broadcasts, multicasts (for example ARP: which devices are on the LAN) and traffic sent to the monitor itself. It does **not** see the vault's traffic to banks or to the internet. Seeing that needs a mirror port on a managed switch, which this setup does not have.
+2. **Receives the vault's firewall log**, which lists connections the vault's firewall dropped (vault step 7c). The **vault sends** the log; the monitor never connects to the vault, so nothing on the vault is opened to the network. The monitor accepts it only from the vault's address, only with a key, and only into one folder (SFTP-only, locked into that folder).
+
+Ubuntu commands are **bash**, typed in the Ubuntu **Terminal** (Ctrl+Alt+T), one line at a time. `sudo` asks for your Ubuntu password. Addresses below are the examples from [NETWORK-ARCHITECTURE.md](NETWORK-ARCHITECTURE.md): vault `192.168.20.10`, monitor `192.168.20.11`. Use your real ones.
+
+### Step 5.1. Install Ubuntu 24.04 LTS
+
+On your PC, download the **Ubuntu 24.04 LTS desktop** ISO and the `SHA256SUMS` file from `https://releases.ubuntu.com/24.04/`. Check the download: compare this hash with the line for the same file name in `SHA256SUMS`. They must match exactly:
+
+```powershell
+Get-FileHash "$env:USERPROFILE\Downloads\ubuntu-24.04*-desktop-amd64.iso" -Algorithm SHA256 | Format-List
+```
+
+Write the ISO to a USB stick with the tool Canonical's [Windows USB tutorial](https://ubuntu.com/tutorials/create-a-usb-stick-on-windows) names. Plug the USB stick and an Ethernet cable from the Netgear into the Inspiron, turn it on, and press **F12** at the startup logo to pick the USB stick. In the installer choose **Install Ubuntu**, **Erase disk and install Ubuntu**, and under **Advanced features** choose **LVM and encryption**. Pick a disk-encryption passphrase and an account password, both different from every other password, and keep them in Bitwarden. Leave Secure Boot on.
+
+Check, after the first sign-in. Expect `Ubuntu 24.04` and `bank-monitor` (set it with the command in [Computer names](#computer-names-and-lan-monitoring) if not):
+
+```bash
+lsb_release -d; hostnamectl --static
+```
+
+### Step 5.2. Updates
+
+Install every update:
+
+```bash
+sudo apt update && sudo apt full-upgrade -y
+```
+
+Ubuntu installs security updates automatically through `unattended-upgrades`. Check. Expect both lines to end in `"1";`:
+
+```bash
+cat /etc/apt/apt.conf.d/20auto-upgrades
+```
+
+### Step 5.3. Firewall and wired only
+
+Block all incoming connections:
+
+```bash
+sudo ufw default deny incoming && sudo ufw default allow outgoing && sudo ufw enable
+```
+
+Turn off Wi-Fi:
+
+```bash
+nmcli radio wifi off
+```
+
+Check. Expect `Status: active`, `deny (incoming)`, and `WIFI` `disabled`:
+
+```bash
+sudo ufw status verbose; nmcli radio
+```
+
+### Step 5.4. Find the Ethernet adapter
+
+List the adapters. The wired one is the one starting with `en` (for example `enp1s0`) and showing `UP` with a `192.168.20.` address. Use its name wherever this section says `enp1s0`:
+
+```bash
+ip -br addr
+```
+
+### Step 5.5. Watch the LAN
+
+`tcpdump` only listens; it sends nothing. Press **Ctrl+C** to stop it.
+
+Install it, if it is not already installed:
+
+```bash
+sudo apt install -y tcpdump
+```
+
+Which devices are announcing themselves on the LAN (ARP). Expect only the Netgear, the vault and the monitor. Any other address is a device you should identify:
+
+```bash
+sudo tcpdump -i enp1s0 -n -e arp
+```
+
+Everything the monitor can see to or from the vault (mostly broadcasts; not the vault's bank traffic):
+
+```bash
+sudo tcpdump -i enp1s0 -n host 192.168.20.10
+```
+
+Anything trying to connect **to the monitor** (new TCP connections):
+
+```bash
+sudo tcpdump -i enp1s0 -n 'tcp[tcpflags] & tcp-syn != 0 and tcp[tcpflags] & tcp-ack == 0 and dst host 192.168.20.11'
+```
+
+### Step 5.6. Let the vault send its firewall log
+
+On the **monitor**:
+
+5.6a. Install the SSH server:
+
+```bash
+sudo apt install -y openssh-server
+```
+
+5.6b. Create an account, `vaultlog`, that has no password and can only receive files:
+
+```bash
+sudo adduser --disabled-password --gecos '' vaultlog
+```
+
+5.6c. Create the folder it may write to. The top folder must belong to root for the lock to work:
+
+```bash
+sudo mkdir -p /srv/vaultlog/incoming && sudo chown root:root /srv/vaultlog && sudo chmod 755 /srv/vaultlog && sudo chown vaultlog:vaultlog /srv/vaultlog/incoming && sudo chmod 750 /srv/vaultlog/incoming
+```
+
+5.6d. Configure the SSH server: keys only, no root, only `vaultlog`, file transfer only, locked into `/srv/vaultlog`:
+
+```bash
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\nAllowUsers vaultlog\nMatch User vaultlog\n    ForceCommand internal-sftp -d /\n    ChrootDirectory /srv/vaultlog\n    AllowTcpForwarding no\n    X11Forwarding no\n' | sudo tee /etc/ssh/sshd_config.d/50-secretbank.conf
+```
+
+5.6e. Check the configuration, then restart the server. Expect no output from `sshd -t`:
+
+```bash
+sudo sshd -t && sudo systemctl restart ssh
+```
+
+5.6f. Allow SSH only from the vault:
+
+```bash
+sudo ufw allow from 192.168.20.10 to any port 22 proto tcp
+```
+
+5.6g. Show the monitor's SSH fingerprint, and write it down for 5.6j:
+
+```bash
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+On the **vault**, in the elevated Windows PowerShell window (do this **before** vault step 11, while USB drives still work):
+
+5.6h. Create a key for sending the log. Choose a passphrase when asked:
+
+```powershell
+ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\secretbank_vaultlog" -C 'BANK-VAULT firewall log'
+```
+
+5.6i. Copy the **public** key (the `.pub` file; never the other one) to a USB stick, as `E:` here:
+
+```powershell
+Copy-Item "$env:USERPROFILE\.ssh\secretbank_vaultlog.pub" E:\
+```
+
+On the **monitor**, with that USB stick plugged in, install the public key for `vaultlog`. Replace `<stick>` with the stick's name under `/media/$USER/`:
+
+```bash
+sudo install -d -m 700 -o vaultlog -g vaultlog /home/vaultlog/.ssh && sudo install -m 600 -o vaultlog -g vaultlog /media/$USER/<stick>/secretbank_vaultlog.pub /home/vaultlog/.ssh/authorized_keys
+```
+
+On the **vault**:
+
+5.6j. Connect once to accept the monitor's fingerprint. Answer `yes` **only if** it matches the one from 5.6g, then type `bye`:
+
+```powershell
+sftp -i "$env:USERPROFILE\.ssh\secretbank_vaultlog" vaultlog@192.168.20.11
+```
+
+### Step 5.7. Send and read the log (weekly, and whenever something looks wrong)
+
+On the **vault**, in an elevated Windows PowerShell window, copy the log (the firewall keeps it open, so it is read first) and send it. Enter the key's passphrase when asked:
+
+```powershell
+$f = "$env:TEMP\pfirewall-$(Get-Date -Format yyyyMMdd-HHmm).log"; Get-Content C:\Windows\System32\LogFiles\Firewall\pfirewall.log | Set-Content -Encoding ascii $f; "put `"$($f.Replace('\', '/'))`" incoming/" | sftp -i "$env:USERPROFILE\.ssh\secretbank_vaultlog" -b - vaultlog@192.168.20.11; Remove-Item $f
+```
+
+On the **monitor**, list what arrived. Expect a `pfirewall-<date>.log` file:
+
+```bash
+sudo ls -l /srv/vaultlog/incoming
+```
+
+Count the dropped connections by sender, most first. Each line is a count and an address. The monitor's address, the Netgear's, or an address you do not recognise trying many times is worth looking into:
+
+```bash
+sudo awk '$3=="DROP" {print $5}' /srv/vaultlog/incoming/pfirewall-*.log | sort | uniq -c | sort -rn | head -20
+```
+
+Show the most recent dropped connections: date, time, protocol, from, to, and port:
+
+```bash
+sudo awk '$3=="DROP" {print $1, $2, $4, $5, "->", $6, "port", $8}' /srv/vaultlog/incoming/pfirewall-*.log | tail -40
+```
+
+The log has a line per dropped connection, in the format `date time action protocol src-ip dst-ip src-port dst-port ...`. A dropped connection was **blocked**, so it is not a break-in; a steady stream from one address on the banking LAN is something to find out about. The log holds at most 16 MB (vault step 7c), then Windows starts it again. Delete old copies from the monitor when you no longer need them: `sudo rm /srv/vaultlog/incoming/pfirewall-<date>.log`.
+
+**What this does not do.** It does not alert you, see the vault's bank traffic, or prove the vault is safe. A compromised vault could send false logs. It records what the vault's firewall blocked, which is the most useful thing the monitor can see on this network.
 
 ## Building and testing
 

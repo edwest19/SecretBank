@@ -97,13 +97,16 @@ internal static class TestHelper
     }
 
     /// <summary>The contents of every ```powershell fenced block in a Markdown text, with the line it starts on.</summary>
-    public static List<(int Line, string[] Lines)> PowerShellBlocks(string markdown)
+    public static List<(int Line, string[] Lines)> PowerShellBlocks(string markdown) => FencedBlocks(markdown, "powershell");
+
+    /// <summary>The contents of every fenced block in the given language, with the line it starts on.</summary>
+    public static List<(int Line, string[] Lines)> FencedBlocks(string markdown, string language)
     {
         var blocks = new List<(int, string[])>();
         var lines = markdown.Replace("\r\n", "\n").Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
-            if (lines[i].Trim() == "```powershell")
+            if (lines[i].Trim() == "```" + language)
             {
                 var body = new List<string>();
                 var j = i + 1;
