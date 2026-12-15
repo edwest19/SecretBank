@@ -94,6 +94,51 @@ Connect by Ethernet and open the router's **current** local management address; 
 4. Disable UPnP. Remove unused port forwarding and port triggering rules and disable any DMZ host. Keep the IPv4 and IPv6 firewalls enabled. The CR1000A's **Maximum Security** setting can restrict outbound services; review its allowed services and test bank access, DNS, time synchronization, and security updates before relying on it. Do not weaken protections silently to make a site work.
 5. In the interim design, the monitor and vault are on the Netgear LAN, downstream of the Verizon LAN. Optionally reserve the gateway's WAN address on Verizon and the computers' addresses on the Netgear, not on Verizon. Use `getmac /v` on the vault and `ip link` on the Ubuntu monitor to find each Ethernet adapter's MAC address. <!-- AI-generated (Claude): "Dell" renamed "monitor"; Ubuntu command added. --> Router access controls can reduce accidental access if supported, but MAC/IP filters are not a security boundary and may not control switch-local or IPv6 traffic.
 
+## 1b. Set up the Netgear WNDR4300v2
+
+<!-- AI-generated (Claude): this section was added as numbered steps. Menu names are from the WNDR4300v2 user manual (December 2014, 202-11405-01). -->
+
+The Netgear is the banking gateway: its **Internet** port connects to the Verizon router, and only the vault and the monitor connect to its LAN ports. Menu names below are from the [WNDR4300v2 user manual](https://www.downloads.netgear.com/files/GDC/WNDR4300v2/WNDR4300v2_UM_23dec2014.pdf) (December 2014). Your firmware's screens may differ slightly; if a setting is missing, write that down instead of skipping it silently. Click **Apply** after each change.
+
+**N1. Wiring.** Connect the Netgear's yellow **Internet** port to a LAN port on the Verizon router. Connect the vault and the monitor by Ethernet to the Netgear's LAN ports. Connect nothing else to the Netgear, and do not connect a Netgear LAN port to the Verizon router.
+
+**N2. Sign in.** From the vault (still before vault step 9, or from the monitor), open `http://www.routerlogin.net`. The user name is `admin`. A factory-reset router's password is `password`; if it was set before and you do not know it, reset the router (with a paper clip, press and hold the **Reset** button on the bottom of the router for at least seven seconds) and start again.
+
+**N3. Firmware.** Select **ADVANCED > Administration > Firmware Update** and click **Check**. Install any update the router offers; do not turn off the router or close the browser during the update. Then click the **ADVANCED** tab and note the firmware version on its home screen. On December 14, 2026, NETGEAR's [WNDR4300v2 support page](https://www.netgear.com/support/product/wndr4300v2/) listed **1.0.0.60 – Hot Fix** as the latest firmware and said nothing about how long security updates continue. Check that page yourself: if your version is older, download it there only. **This router is old; plan to replace it with the Netgate (see [network configurations](NETWORK-ARCHITECTURE.md)).**
+
+**N4. Administrator password.** Select **ADVANCED > Administration > Set Password**. Set a long, unique password and keep it in Bitwarden.
+
+**N5. Router mode, not access-point mode.** Select **ADVANCED > Advanced Setup > Wireless AP**. Make sure **Enable Access Point Mode** is **cleared**. In access-point mode the Netgear does not separate anything.
+
+**N6. LAN addresses.** Select **ADVANCED > Setup > LAN Setup**:
+
+- **IP Address** `192.168.20.1`, **IP Subnet Mask** `255.255.255.0` (a different range from the Verizon router's `192.168.10.x`).
+- **Use Router as DHCP Server** selected, **Starting IP Address** `192.168.20.100`, **Ending IP Address** `192.168.20.150`.
+- In **Address Reservation**, click **Add** and reserve `192.168.20.10` for the vault's Ethernet MAC address, then `192.168.20.11` for the monitor's. Find the vault's with `getmac /v` (the Ethernet line) and the monitor's with `ip link` (the `link/ether` value of `enp1s0`).
+
+After you apply, the router's address changes. Restart both computers, then sign in again at `http://192.168.20.1`.
+
+**N7. Wi-Fi off.** Select **ADVANCED > Advanced Setup > Wireless Settings**. In both the **2.4 GHz** and **5 GHz** sections, clear **Enable Wireless Router Radio**. On the same screen, clear **Enable Router's PIN** (WPS). Turning off the radios also turns off the guest networks. Check from a phone: no `NETGEAR` network should appear in its Wi-Fi list.
+
+**N8. UPnP off.** Select **ADVANCED > Advanced Setup > UPnP** and clear **Turn UPnP On**.
+
+**N9. Remote management off.** Select **ADVANCED > Advanced Setup > Remote Management** and make sure **Turn Remote Management On** is cleared.
+
+**N10. No port forwarding.** Select **ADVANCED > Advanced Setup > Port Forwarding/Port Triggering**. Both the port forwarding and the port triggering lists must be empty; delete any entry.
+
+**N11. Internet port settings.** Select **ADVANCED > Setup > WAN Setup**:
+
+- **Default DMZ Server**: cleared.
+- **Respond to Ping on Internet Port**: cleared.
+- **Disable Port Scan and DoS Protection**: cleared (the protection stays on).
+- **NAT Filtering**: **Secured**.
+
+**N12. IPv6.** Select **ADVANCED > Advanced Setup > IPv6** and look at the **Internet Connection Type** list. The manual lists Auto Detect, Auto Config, 6rd, 6to4, Pass Through, Fixed, DHCP and PPPoE, but **no "Disabled" choice**. If your firmware offers **Disabled**, select it. If it does not, leave the setting as it is and record "IPv6 not disabled on the Netgear"; test 6.2 shows whether the vault actually gets an internet IPv6 address.
+
+**N13. Back up the settings.** Select **ADVANCED > Administration > Backup Settings** and click **Back Up**, then **OK**. Keep the `.cfg` file on a USB stick with your other recovery items. Never put it in this repository.
+
+**What the Netgear cannot do with stock firmware.** Its menus have no rule to stop the vault from reaching the Verizon router or other `192.168.10.x` devices, and nothing separates the vault from the monitor (they share its switch). **ADVANCED > Security > Access Control** only allows or blocks whole devices by MAC address, and **Block Services** blocks internet services by type; neither is a security boundary. Section 6 tests and records these gaps.
+
 ## Computer names and LAN monitoring
 
 <!-- AI-generated (Claude): the vault and monitor steps below were rewritten for the T460 and the Ubuntu monitor. -->
@@ -809,6 +854,94 @@ sudo awk '$3=="DROP" {print $1, $2, $4, $5, "->", $6, "port", $8}' /srv/vaultlog
 The log has a line per dropped connection, in the format `date time action protocol src-ip dst-ip src-port dst-port ...`. A dropped connection was **blocked**, so it is not a break-in; a steady stream from one address on the banking LAN is something to find out about. The log holds at most 16 MB (vault step 7c), then Windows starts it again. Delete old copies from the monitor when you no longer need them: `sudo rm /srv/vaultlog/incoming/pfirewall-<date>.log`.
 
 **What this does not do.** It does not alert you, see the vault's bank traffic, or prove the vault is safe. A compromised vault could send false logs. It records what the vault's firewall blocked, which is the most useful thing the monitor can see on this network.
+
+## 6. Test the network
+
+<!-- AI-generated (Claude): this checklist was added for the Netgear setup and both computers. -->
+
+Run these after sections 1, 1b, 2, 3 and 5. Each test has one command and the result to expect. **Write down every result**, including the ones marked "gap": a gap is a known weakness of the interim (Netgear) design, not a mistake. Vault tests run in an elevated Windows PowerShell window; monitor tests run in the Ubuntu terminal. Addresses are the examples from section 1b.
+
+**6.1 Vault: address and gateway.** Expect `IPv4 Address` `192.168.20.10` and `Default Gateway` `192.168.20.1` on the Ethernet adapter, and no Wi-Fi adapter connected:
+
+```powershell
+ipconfig
+```
+
+**6.2 Vault: internet IPv6.** Expect no output. Any address listed here is an internet IPv6 address: record it as a gap (see N12):
+
+```powershell
+Get-NetIPAddress -AddressFamily IPv6 | Where-Object { $_.IPAddress -notlike 'fe80*' -and $_.IPAddress -ne '::1' } | Select-Object InterfaceAlias, IPAddress | Format-Table -AutoSize
+```
+
+**6.3 Vault: names resolve.** Expect one or more lines with an `IPAddress`:
+
+```powershell
+Resolve-DnsName www.chase.com -Type A | Where-Object Type -eq 'A' | Select-Object Name, IPAddress | Format-Table -AutoSize
+```
+
+**6.4 Vault: a bank answers.** Expect `TcpTestSucceeded` `True`:
+
+```powershell
+Test-NetConnection www.chase.com -Port 443 | Select-Object ComputerName, RemoteAddress, TcpTestSucceeded
+```
+
+**6.5 Vault: the clock is synchronised.** Expect a `Source` that is not `Local CMOS Clock` and a recent `Last Successful Sync Time`:
+
+```powershell
+w32tm /query /status
+```
+
+**6.6 Vault: can it reach the Verizon router?** Expect `True` with stock Netgear firmware. Record it as a gap; only the Netgate can block it:
+
+```powershell
+Test-NetConnection 192.168.10.1 -Port 443 | Select-Object ComputerName, TcpTestSucceeded
+```
+
+**6.7 Vault: the monitor's SSH port.** Expect `True` (section 5 allows only the vault):
+
+```powershell
+Test-NetConnection 192.168.20.11 -Port 22 | Select-Object ComputerName, TcpTestSucceeded
+```
+
+**6.8 Monitor: address and gateway.** Expect `192.168.20.11` on `enp1s0` and `default via 192.168.20.1`:
+
+```bash
+ip -br addr; ip route
+```
+
+**6.9 Monitor: the vault refuses file sharing.** If `nc` is missing, install it first with `sudo apt install -y netcat-openbsd`. Expect `timed out` or `failed`, never `succeeded`:
+
+```bash
+nc -vz -w 3 192.168.20.10 445
+```
+
+**6.10 Monitor: the vault refuses Remote Desktop.** Expect `timed out` or `failed`:
+
+```bash
+nc -vz -w 3 192.168.20.10 3389
+```
+
+**6.11 Vault: the firewall logged 6.9 and 6.10.** Expect `DROP` lines from `192.168.20.11` to ports `445` and `3389`:
+
+```powershell
+Select-String C:\Windows\System32\LogFiles\Firewall\pfirewall.log -Pattern 'DROP.* 192\.168\.20\.11 ' | Select-Object -Last 6 | ForEach-Object Line
+```
+
+**6.12 Monitor: the Netgear's management page.** Expect `succeeded`. Record it as a gap: both computers can reach the router's settings page, which is why its password (N4) matters:
+
+```bash
+nc -vz -w 3 192.168.20.1 80
+```
+
+**6.13 From the Verizon network: the Netgear is closed.** On another Windows PC connected to the **Verizon** router, replace `192.168.10.2` with the Netgear's Internet port address shown on its **ADVANCED** home screen. Expect `TcpTestSucceeded` `False`:
+
+```powershell
+Test-NetConnection 192.168.10.2 -Port 80 | Select-Object ComputerName, TcpTestSucceeded
+```
+
+**6.14 Wi-Fi.** On a phone, open the Wi-Fi list near the Netgear and the vault. Expect no `NETGEAR` network.
+
+Repeat 6.4 to 6.13 after every firmware update, router change or new device. These tests show only what was reachable at the time, for these ports and addresses; they do not prove the network is isolated.
 
 ## Building and testing
 

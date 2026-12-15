@@ -240,13 +240,73 @@ public sealed class GuideTests
         Assert.IsGreaterThan(15, count, "Expected the monitor section's bash blocks.");
     }
 
-    private static string MonitorSection()
+    private static string MonitorSection() => ReadmeSection("## 5. The monitor (Ubuntu on the Inspiron 3500)");
+
+    private static string ReadmeSection(string heading)
     {
         var readme = ReadRepoFile("README.md").Replace("\r\n", "\n");
-        var start = readme.IndexOf("## 5. The monitor (Ubuntu on the Inspiron 3500)", StringComparison.Ordinal);
-        Assert.IsGreaterThan(0, start, "README has no monitor section.");
+        var start = readme.IndexOf(heading + "\n", StringComparison.Ordinal);
+        Assert.IsGreaterThan(0, start, $"README has no section '{heading}'.");
         var end = readme.IndexOf("\n## ", start + 5, StringComparison.Ordinal);
         return readme[start..end];
+    }
+
+    [TestMethod]
+    public void NetgearSection_HasThirteenStepsInOrder()
+    {
+        var netgear = ReadmeSection("## 1b. Set up the Netgear WNDR4300v2");
+        var last = -1;
+        for (var n = 1; n <= 13; n++)
+        {
+            var at = netgear.IndexOf($"**N{n}. ", StringComparison.Ordinal);
+            Assert.IsGreaterThan(last, at, $"Step N{n} is missing or out of order.");
+            last = at;
+        }
+
+        Assert.DoesNotContain("**N14. ", netgear);
+    }
+
+    [TestMethod]
+    public void NetgearSection_NamesEachMenuFromTheManual_AndTheSafeState()
+    {
+        var netgear = ReadmeSection("## 1b. Set up the Netgear WNDR4300v2");
+        foreach (var text in new[]
+                 {
+                     // Menu paths as written in the WNDR4300v2 user manual (December 2014).
+                     "**ADVANCED > Administration > Firmware Update**", "**ADVANCED > Administration > Set Password**",
+                     "**ADVANCED > Advanced Setup > Wireless AP**", "**ADVANCED > Setup > LAN Setup**",
+                     "**ADVANCED > Advanced Setup > Wireless Settings**", "**ADVANCED > Advanced Setup > UPnP**",
+                     "**ADVANCED > Advanced Setup > Remote Management**", "**ADVANCED > Advanced Setup > Port Forwarding/Port Triggering**",
+                     "**ADVANCED > Setup > WAN Setup**", "**ADVANCED > Advanced Setup > IPv6**", "**ADVANCED > Administration > Backup Settings**",
+                     // The safe state of each setting.
+                     "Make sure **Enable Access Point Mode** is **cleared**", "clear **Enable Wireless Router Radio**",
+                     "clear **Enable Router's PIN**", "clear **Turn UPnP On**", "make sure **Turn Remote Management On** is cleared",
+                     "**Default DMZ Server**: cleared", "**Respond to Ping on Internet Port**: cleared", "**NAT Filtering**: **Secured**",
+                     "lists must be empty", "Never put it in this repository.",
+                 })
+        {
+            StringAssert.Contains(netgear, text);
+        }
+
+        StringAssert.Contains(netgear, "no rule to stop the vault from reaching the Verizon router", "The section must state the stock firmware's limits.");
+    }
+
+    [TestMethod]
+    public void TestSection_EachTestHasAnExpectedResult_AndGapsAreNamed()
+    {
+        var tests = ReadmeSection("## 6. Test the network");
+        var paragraphs = tests.Split("**6.", StringSplitOptions.None).Skip(1).ToArray();
+        Assert.HasCount(14, paragraphs, "Expected tests 6.1 to 6.14.");
+        for (var i = 0; i < paragraphs.Length; i++)
+        {
+            StringAssert.StartsWith(paragraphs[i], $"{i + 1} ", $"Test 6.{i + 1} is out of order.");
+            StringAssert.Contains(paragraphs[i], "Expect", $"Test 6.{i + 1} has no expected result.");
+        }
+
+        // The interim design's known weaknesses are recorded as gaps, not passed.
+        StringAssert.Contains(paragraphs[5], "Record it as a gap", "6.6 (vault to Verizon router) must be recorded as a gap.");
+        StringAssert.Contains(paragraphs[11], "Record it as a gap", "6.12 (router management page) must be recorded as a gap.");
+        StringAssert.Contains(tests, "they do not prove the network is isolated");
     }
 
     [TestMethod]

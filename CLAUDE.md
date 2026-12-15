@@ -20,7 +20,7 @@ Guidance for Claude Code, or any AI agent, working in or evaluating this reposit
 
 | Path | What it is |
 | --- | --- |
-| `README.md` | The spec and the step-by-step guide: hardware checks, router, vault hardening (13 steps), Edge and Bitwarden, setup script, the Ubuntu monitor (section 5) |
+| `README.md` | The spec and the step-by-step guide: hardware checks, Verizon router (1), Netgear (1b, steps N1–N13), vault hardening (2, 13 steps), Edge and Bitwarden (3), setup script, the Ubuntu monitor (5), network tests (6, 6.1–6.14) |
 | `NETWORK-ARCHITECTURE.md` | Interim (Netgear) and future (Netgate) network designs, limits, and verification tests |
 | `Set-SecretBankBaseline.ps1` | Applies README steps 2, 3, 5b, 7, 8, 3.2 and 3.3 (optionally 9–11) in one run, after saving `backup.json` and `firewall.wfw` |
 | `Undo-SecretBankBaseline.ps1` | Restores every setting from a backup folder made by the current `Set-SecretBankBaseline.ps1` (not SMB1) |
@@ -66,6 +66,8 @@ cd C:\Users\edwes\source\repos\SecretBank; dotnet test SecretBank.slnx -c Releas
 | Vault hardening: 13 numbered steps, one command per block plus a check with the expected result; Bank and Everyday are standard users; firewall logs dropped connections | README section 2 | `GuideTests.VaultSteps_*`, `PowerShellBlocks_HoldExactlyOneLine`, `PowerShellBlocks_ParseInWindowsPowerShell`. What the commands do on a PC: **not tested** |
 | Edge: Bank locked by user policies in its own hive (four banks, bitwarden.com, Edge Add-ons, edge://*); Bitwarden forced and Edge password saving off for all accounts; hive loaded then unloaded; registry keys never recreated | README section 3 | `GuideTests.EdgeSection_*`, `PowerShellBlocks_NeverRecreateAnExistingRegistryKey`, `PowerShellBlocks_FormatEachTableOnACombinedCheckLine`. On the T460: **not tested** |
 | Monitor: Ubuntu 24.04 installed with disk encryption; ufw denies incoming; passive tcpdump only; SSH accepts only the vault's address and key, SFTP-only, chrooted; the vault pushes its firewall log and opens nothing inbound | README section 5 | `GuideTests.MonitorSection_*`, `BashBlocks_HoldExactlyOneLine`. On the Inspiron: **not tested** |
+| Netgear: 13 steps (N1–N13), each menu as named in the WNDR4300v2 user manual (December 2014), with the safe state; stock-firmware limits stated | README section 1b | `GuideTests.NetgearSection_*`. On the router: **not tested** |
+| Network tests: 14 numbered tests, each with an expected result; vault-to-Verizon and router-management reachability recorded as gaps | README section 6 | `GuideTests.TestSection_*`, `PowerShellBlocks_*`, `BashBlocks_*`. On the vault and monitor: **not tested** |
 | Microsoft packages only; no network API | all `.csproj`, `tools/` | `RepositoryRulesTests` |
 
 ## Known gaps
@@ -76,4 +78,5 @@ cd C:\Users\edwes\source\repos\SecretBank; dotnet test SecretBank.slnx -c Releas
 - SmartScreen cannot be enforced by policy on this unmanaged PC; the README asks the owner to check it in each account.
 - LanWatch is Windows-only and cannot run on the Ubuntu monitor; the monitor cannot see the vault's unicast traffic on the Netgear's switch.
 - The setup scripts are tested for real only on a GitHub Windows Server runner (English display names for firewall rule groups), not on Windows 10 or the T460. Undo cannot restore backups made by the earlier Copilot version (`registry-status.xml`).
+- The Netgear steps (README 1b) come from the 2014 user manual and have not been checked on the router's current firmware. The manual lists no way to disable IPv6; the stock firmware cannot block the vault from the Verizon network or from the monitor. NETGEAR's support page states no end of security updates for the WNDR4300v2.
 - No release workflow or `ReleaseRulesTests` yet.

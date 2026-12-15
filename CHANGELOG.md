@@ -29,6 +29,9 @@ All notable changes to SecretBank are recorded here. The format follows [Keep a 
 
 - README section 5 "The monitor (Ubuntu on the Inspiron 3500)": install Ubuntu 24.04 LTS from a hash-checked ISO with disk encryption, updates, `ufw` (deny incoming), Wi-Fi off, passive `tcpdump` watching (ARP, the vault's visible traffic, connection attempts to the monitor), and receiving the vault's firewall log. The vault **sends** the log over SFTP with its own key; the monitor accepts SSH only from the vault's address, keys only, SFTP-only, locked into `/srv/vaultlog`. Adds `awk` commands to count and list dropped connections. Every bash block is one line, and `GuideTests` checks that, the SSH limits, and that no step scans or opens the vault to inbound connections.
 
+- README section 1b "Set up the Netgear WNDR4300v2": 13 numbered steps (wiring, sign-in, firmware, password, router mode, LAN and reservations, Wi-Fi and WPS PIN off, UPnP off, remote management off, no port forwards, WAN Setup, IPv6, backup), with each menu as named in the WNDR4300v2 user manual, and what stock firmware cannot do.
+- README section 6 "Test the network": 14 tests for the vault, the monitor, the Verizon side and Wi-Fi, one command each with the expected result; known weaknesses are recorded as gaps. NETWORK-ARCHITECTURE.md points to both sections.
+
 ### Added (setup script)
 
 - `Undo-SecretBankBaseline.ps1` restores every setting from a backup folder, and `SecretBankBaseline.psm1` holds the shared settings list and helpers.
