@@ -2,7 +2,7 @@
 
 <!-- AI-generated (Claude): "Dell" renamed "monitor" (Dell Inspiron 3500, Ubuntu); Ubuntu test command added. -->
 
-**Installed design:** the interim Netgear WNDR4300v2 has been removed. The Verizon CR1000A has three wired connections: `FIOS-STB-01` (`HOME-MONITOR`, Windows 10), `FIOS-CCA-01` (`BANK-MONITOR`, Dell Inspiron 3500, Ubuntu) and a **Netgate 1100** (`BANK-GATE`). The vault (Lenovo T460, `FIOS-CCB-01`, `BANK-VAULT`) is behind the Netgate, so Verizon sees only the Netgate's WAN MAC. The Verizon LAN change to `192.168.10.1/24` is **not yet applied**. This is **not a verified deployment**: inspect the actual wiring, modes, firmware, and rules before relying on it. The Netgear sections below are the former interim design, kept for comparison.
+**Installed design:** the interim Netgear WNDR4300v2 has been removed. The Verizon CR1000A has three wired connections: `FIOS-STB-01` (`HOME-MONITOR`, Windows 10), `FIOS-CCA-01` (`BANK-MONITOR`, Dell Inspiron 3500, Ubuntu) and a **Netgate 1100** (`BANK-GATE`). The vault (Lenovo T460, `FIOS-CCB-01`, `BANK-VAULT`) is behind the Netgate, so Verizon sees only the Netgate's WAN MAC. The Verizon LAN change to `192.168.10.1/24` has been **applied but not yet verified**. This is **not a verified deployment**: inspect the actual wiring, modes, firmware, and rules before relying on it. The Netgear sections below are the former interim design, kept for comparison.
 
 ## What zero trust means here
 
