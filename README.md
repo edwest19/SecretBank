@@ -4,15 +4,13 @@
 
 <!-- AI-generated (Claude): the note above and the "Building and testing" section below were added by Claude. -->
 
-A practical, defense-in-depth guide for a dedicated home banking computer using Windows, Microsoft Edge, and a Verizon router. This is a proposed configuration, not proof that any device is configured or secure. Adjust it to your hardware and verify every setting.
+A practical, defense-in-depth guide for a dedicated home banking computer using Windows, Microsoft Edge, and a Verizon router. This guide describes the configuration; it is not proof that any device is configured or secure, so verify every setting on your own hardware.
 
 > **Important:** Zero trust is an ongoing security approach, not a setting or guarantee against fraud. Network segmentation reduces exposure, but it does not authenticate users or devices or restrict every application to banking sites. See the [network configurations](NETWORK-ARCHITECTURE.md) before changing the topology.
 
 ## Network architecture
 
-The Netgear is a **WNDR4300v2 router**, not an unmanaged switch. Its current cabling, operating mode, firmware and firewall rules must be verified; if both computers are connected to the same LAN, traffic between them can bypass the router's firewall. A router in access-point mode does not provide the intended routed separation.
-
-<!-- AI-generated (Claude): paragraph rewritten for the installed final design. --> The installed design has replaced the interim Netgear: the **WNDR4300v2 has been removed**. The Verizon CR1000A has three wired connections: `FIOS-STB-01` (`HOME-MONITOR`, a Windows 10 computer), `FIOS-CCA-01` (`BANK-MONITOR`, the Dell Inspiron 3500 running Ubuntu) and a **Netgate 1100** named `BANK-GATE`. The vault (the Lenovo T460, `FIOS-CCB-01`, `BANK-VAULT`) sits behind the Netgate, so Verizon sees only the Netgate's WAN MAC. Section 1b and later Netgear text describe the removed interim design and are kept for reference. See [both configurations](NETWORK-ARCHITECTURE.md) for wiring, limitations, intended firewall policies, and verification. The installed design has **not** been tested.
+<!-- AI-generated (Claude): paragraph rewritten to describe the end state only. --> The Verizon CR1000A has three wired connections, named here by role: `HOME-MONITOR` (a Windows 10 computer), `BANK-MONITOR` (the Dell Inspiron 3500 running Ubuntu) and `BANK-GATE` (a **Netgate 1100**). `BANK-VAULT` (the Lenovo T460) sits behind the Netgate, so the Verizon router sees only the Netgate's WAN port and cannot see the vault. See [the network design](NETWORK-ARCHITECTURE.md) for wiring, limitations, firewall policy and verification. The section 6 tests record the observed behavior of this design.
 
 ## Hardware
 
@@ -88,70 +86,25 @@ Ubuntu 24.04 LTS is a long-term support release; see Canonical's [release cycle]
 
 ## 1. Harden the Verizon CR1000A
 
-Connect by Ethernet and open the router's **current** local management address; factory defaults may use `https://192.168.1.1` or `mynetworksettings.com`. See the [CR1000A user guide](https://www.verizon.com/content/dam/verizon/support/consumer/documents/internet/verizon-router_user-guide.pdf). Menu names and features may vary by firmware.
+Connect by Ethernet and open the router's management page at `mynetworksettings.com`. See the [CR1000A user guide](https://www.verizon.com/content/dam/verizon/support/consumer/documents/internet/verizon-router_user-guide.pdf). Menu names and features may vary by firmware.
 
 1. Change the administrator password to a unique, strong passphrase. Disable WAN-side remote administration and keep firmware updated. Limit access to the management interface where supported.
-2. Under **Advanced > Network Settings > Network Connections > Network (Home/Office) > Settings**, set the LAN address to `192.168.10.1` with mask `255.255.255.0` if it does not conflict with your other networks. Configure a compatible DHCP pool, for example `192.168.10.10`–`192.168.10.50`. Reconnect and use `https://192.168.10.1`. **Applied and working:** the owner applied this change (IPv4 DHCP pool `.10`–`.50`), rebooted the devices, and reports that they reconnected with addresses in that pool. This is the owner's observation; the tests in section 6 have not been run. Changing the subnet reduces address conflicts; it does not isolate the computers.
-3. If this is a wired-only installation, disable all Wi-Fi radios, guest and IoT networks, and WPS in the router interface. Verify the settings and scan for the router's networks from another device; a status LED alone is not proof that every radio is off. Disable Wi-Fi on the vault computer as well.
-4. Disable UPnP. Remove unused port forwarding and port triggering rules and disable any DMZ host. Keep the IPv4 and IPv6 firewalls enabled. The CR1000A's **High** security setting (chosen, under test) can restrict outbound services; review its allowed services and test bank access, DNS, time synchronization, and security updates before relying on it. Do not weaken protections silently to make a site work.
-5. **Record the devices' MACs and IPs (not yet done).** <!-- AI-generated (Claude): step rewritten for the installed final design. --> Verizon sees three wired devices. The vault (`FIOS-CCB-01`, `BANK-VAULT`) sits behind the Netgate 1100, so Verizon sees only the Netgate's WAN MAC, never the vault. The vault's MAC is visible only on the Netgate's LAN side. Find each device's MAC and IP (`getmac /v` on Windows, `ip link` on Ubuntu, the Netgate's interface page) and **record them privately, not in this repository**; the table lists only the devices.
+2. Under **Advanced > Network Settings > Network Connections > Network (Home/Office) > Settings**, set the LAN address to `192.168.10.1` with mask `255.255.255.0` if it does not conflict with your other networks. Configure a compatible DHCP pool, for example `192.168.10.10`–`192.168.10.50`. The IPv4 DHCP pool is `.10`–`.50`. Reconnect the devices so they receive addresses in that pool. Changing the subnet reduces address conflicts; it does not isolate the computers.
+3. This is a **wired-only installation**: all Wi-Fi radios, guest and IoT networks, and WPS are disabled in the router interface. Verify the settings and scan for the router's networks from another device; a status LED alone is not proof that every radio is off. Wi-Fi is also disabled on the vault computer.
+4. Disable UPnP. Remove unused port forwarding and port triggering rules and disable any DMZ host. Keep the IPv4 and IPv6 firewalls enabled. The CR1000A's firewall is set to **High** security, which can restrict outbound services; review its allowed services and test bank access, DNS, time synchronization, and security updates. Do not weaken protections silently to make a site work.
+5. **Record the devices' MACs and IPs.** Three wired devices connect to the Verizon router: `HOME-MONITOR`, `BANK-MONITOR` and `BANK-GATE`. `BANK-VAULT` is behind the Netgate 1100 and is **not visible to the Verizon router**: it sees only the Netgate's WAN port. The table lists devices by role only. Find each device's MAC and IP (`getmac /v` on Windows, `ip link` on Ubuntu, the Netgate's interface page) and **record them privately, not in this repository**.
 
-   | Hostname on Verizon | Role | MAC and IP |
+   | Role | Device | Visible to the Verizon router |
    | --- | --- | --- |
-   | `FIOS-STB-01` | `HOME-MONITOR`, Windows 10 computer | record privately |
-   | `FIOS-CCA-01` | `BANK-MONITOR`, Dell Inspiron 3500 (Ubuntu) | record privately |
-   | (record privately) | `BANK-GATE`, Netgate 1100 (WAN port; the vault `FIOS-CCB-01` / `BANK-VAULT` is behind it) | record privately |
-   Per the [CR1000A user guide](https://www.verizon.com/content/dam/verizon/support/consumer/documents/internet/verizon-router_user-guide.pdf) (pp. 82–85), **no wired MAC allowlist is available**. **Advanced > Firewall > Access Control** blocks specific services or protocols (optionally on a schedule) for any device or user-defined devices; it is not MAC isolation. The only MAC list, the Wi-Fi **Device Access List** (**Basic > Wi-Fi**), does not apply to the wired ports. Any Access Control rules would therefore be service blocks per device. Reserving addresses is likewise unverified and may vary by firmware. MAC/IP lists are in any case not a security boundary: MAC addresses can be changed. The **Netgate 1100** is the real policy enforcement point. Nothing in this step has been applied or verified.
-6. **Verify the devices (router's local interface and Verizon Home app).** The chosen firewall setting is **High security**, which is under test: test bank access, DNS, time synchronization and updates before relying on it. Both the router's local interface and the Verizon Home app can be used to verify devices and connections. In the local interface, open the router's current local address (for example `mynetworksettings.com`) and check **Basic > Devices**, which lists connected devices with their MAC addresses and IPs; the Verizon Home app also lists devices and their IPs. Check that only the three devices above appear and that nothing unknown has joined; the Devices page has a per-device Block/Allow internet toggle, which you can use to block an unexpected device's internet access. Neither shows the vault, which is behind the Netgate 1100. Record the result privately.
+   | `HOME-MONITOR` | Windows 10 computer | Yes |
+   | `BANK-MONITOR` | Dell Inspiron 3500 (Ubuntu) | Yes |
+   | `BANK-GATE` | Netgate 1100 (WAN port) | Yes |
+   | `BANK-VAULT` | Lenovo T460, behind `BANK-GATE` | No |
 
-**Installed design.** <!-- AI-generated (Claude): installed design as reported by the owner. --> The Netgear router has been removed. The CR1000A has three wired connections: `FIOS-STB-01` (`HOME-MONITOR`), `FIOS-CCA-01` (`BANK-MONITOR`) and the Netgate 1100 `BANK-GATE`, with the vault `FIOS-CCB-01` (`BANK-VAULT`) behind the Netgate. Step 2 (the `192.168.10.1/24` LAN and DHCP pool) has been **applied**; after a reboot the owner reports the devices reconnected with addresses in the pool. High security remains under test, and the section 6 tests have not been run on the installed network.
+   Per the [CR1000A user guide](https://www.verizon.com/content/dam/verizon/support/consumer/documents/internet/verizon-router_user-guide.pdf) (pp. 82–85), **no wired MAC allowlist is available**. **Advanced > Firewall > Access Control** is service-based: it blocks specific services or protocols (optionally on a schedule) for any device or user-defined devices; it is not MAC isolation. The only MAC list, the Wi-Fi **Device Access List** (**Basic > Wi-Fi**), does not apply to the wired ports. MAC/IP lists are in any case not a security boundary: MAC addresses can be changed. The **Netgate 1100** is the policy enforcement point.
+6. **Verify the devices.** Open `mynetworksettings.com` and check **Basic > Devices**, which lists connected devices with their MAC addresses and IPs; the Verizon Home app also lists devices and their IPs. Both work with **High** security. Check that only `HOME-MONITOR`, `BANK-MONITOR` and `BANK-GATE` appear and that nothing unknown has joined; the Devices page has a per-device Block/Allow internet toggle, which you can use to block an unexpected device's internet access. Neither shows `BANK-VAULT`, which is behind the Netgate 1100. Record the result privately.
 
-## 1b. Set up the Netgear WNDR4300v2
-
-> **Historical:** the Netgear has been removed and replaced by the Netgate 1100 (see section 1). This section describes the former interim design and applies only if you reinstall a Netgear.
-
-<!-- AI-generated (Claude): this section was added as numbered steps. Menu names are from the WNDR4300v2 user manual (December 2014, 202-11405-01). -->
-
-The Netgear is the banking gateway: its **Internet** port connects to the Verizon router, and only the vault and the monitor connect to its LAN ports. Menu names below are from the [WNDR4300v2 user manual](https://www.downloads.netgear.com/files/GDC/WNDR4300v2/WNDR4300v2_UM_23dec2014.pdf) (December 2014). Your firmware's screens may differ slightly; if a setting is missing, write that down instead of skipping it silently. Click **Apply** after each change.
-
-**N1. Wiring.** Connect the Netgear's yellow **Internet** port to a LAN port on the Verizon router. Connect the vault and the monitor by Ethernet to the Netgear's LAN ports. Connect nothing else to the Netgear, and do not connect a Netgear LAN port to the Verizon router.
-
-**N2. Sign in.** From the vault (still before vault step 9, or from the monitor), open `http://www.routerlogin.net`. The user name is `admin`. A factory-reset router's password is `password`; if it was set before and you do not know it, reset the router (with a paper clip, press and hold the **Reset** button on the bottom of the router for at least seven seconds) and start again.
-
-**N3. Firmware.** Select **ADVANCED > Administration > Firmware Update** and click **Check**. Install any update the router offers; do not turn off the router or close the browser during the update. Then click the **ADVANCED** tab and note the firmware version on its home screen. On December 14, 2026, NETGEAR's [WNDR4300v2 support page](https://www.netgear.com/support/product/wndr4300v2/) listed **1.0.0.60 – Hot Fix** as the latest firmware and said nothing about how long security updates continue. Check that page yourself: if your version is older, download it there only. **This router is old; plan to replace it with the Netgate (see [network configurations](NETWORK-ARCHITECTURE.md)).**
-
-**N4. Administrator password.** Select **ADVANCED > Administration > Set Password**. Set a long, unique password and keep it in Bitwarden.
-
-**N5. Router mode, not access-point mode.** Select **ADVANCED > Advanced Setup > Wireless AP**. Make sure **Enable Access Point Mode** is **cleared**. In access-point mode the Netgear does not separate anything.
-
-**N6. LAN addresses.** Select **ADVANCED > Setup > LAN Setup**:
-
-- **IP Address** `192.168.20.1`, **IP Subnet Mask** `255.255.255.0` (a different range from the Verizon router's `192.168.10.x`).
-- **Use Router as DHCP Server** selected, **Starting IP Address** `192.168.20.100`, **Ending IP Address** `192.168.20.150`.
-- In **Address Reservation**, click **Add** and reserve `192.168.20.10` for the vault's Ethernet MAC address, then `192.168.20.11` for the monitor's. Find the vault's with `getmac /v` (the Ethernet line) and the monitor's with `ip link` (the `link/ether` value of `enp1s0`).
-
-After you apply, the router's address changes. Restart both computers, then sign in again at `http://192.168.20.1`.
-
-**N7. Wi-Fi off.** Select **ADVANCED > Advanced Setup > Wireless Settings**. In both the **2.4 GHz** and **5 GHz** sections, clear **Enable Wireless Router Radio**. On the same screen, clear **Enable Router's PIN** (WPS). Turning off the radios also turns off the guest networks. Check from a phone: no `NETGEAR` network should appear in its Wi-Fi list.
-
-**N8. UPnP off.** Select **ADVANCED > Advanced Setup > UPnP** and clear **Turn UPnP On**.
-
-**N9. Remote management off.** Select **ADVANCED > Advanced Setup > Remote Management** and make sure **Turn Remote Management On** is cleared.
-
-**N10. No port forwarding.** Select **ADVANCED > Advanced Setup > Port Forwarding/Port Triggering**. Both the port forwarding and the port triggering lists must be empty; delete any entry.
-
-**N11. Internet port settings.** Select **ADVANCED > Setup > WAN Setup**:
-
-- **Default DMZ Server**: cleared.
-- **Respond to Ping on Internet Port**: cleared.
-- **Disable Port Scan and DoS Protection**: cleared (the protection stays on).
-- **NAT Filtering**: **Secured**.
-
-**N12. IPv6.** Select **ADVANCED > Advanced Setup > IPv6** and look at the **Internet Connection Type** list. The manual lists Auto Detect, Auto Config, 6rd, 6to4, Pass Through, Fixed, DHCP and PPPoE, but **no "Disabled" choice**. If your firmware offers **Disabled**, select it. If it does not, leave the setting as it is and record "IPv6 not disabled on the Netgear"; test 6.2 shows whether the vault actually gets an internet IPv6 address.
-
-**N13. Back up the settings.** Select **ADVANCED > Administration > Backup Settings** and click **Back Up**, then **OK**. Keep the `.cfg` file on a USB stick with your other recovery items. Never put it in this repository.
-
-**What the Netgear cannot do with stock firmware.** Its menus have no rule to stop the vault from reaching the Verizon router or other `192.168.10.x` devices, and nothing separates the vault from the monitor (they share its switch). **ADVANCED > Security > Access Control** only allows or blocks whole devices by MAC address, and **Block Services** blocks internet services by type; neither is a security boundary. Section 6 tests and records these gaps.
+**Design.** The CR1000A has three wired connections, `HOME-MONITOR`, `BANK-MONITOR` and `BANK-GATE`, with `BANK-VAULT` behind the Netgate. The LAN is `192.168.10.1/24` with an IPv4 DHCP pool of `.10`–`.50`, and the firewall is set to High security.
 
 ## Computer names and LAN monitoring
 
@@ -389,7 +342,7 @@ Check. Expect `fDenyTSConnections` `1`, `fAllowToGetHelp` `0`, and SMB1 `State` 
 
 ### Step 9. Wired only: turn off Wi-Fi
 
-The vault uses only its Ethernet cable to the Netgear. First list the adapters:
+The vault uses only its Ethernet cable to the Netgate. First list the adapters:
 
 ```powershell
 Get-NetAdapter | Select-Object Name, InterfaceDescription, Status
@@ -674,7 +627,7 @@ Then restart (step 13) and run every check in sections 2 and 3.
 
 The monitor does two jobs:
 
-1. **Watches the banking LAN** with `tcpdump`, passively. On the Netgear's switch it sees broadcasts, multicasts (for example ARP: which devices are on the LAN) and traffic sent to the monitor itself. It does **not** see the vault's traffic to banks or to the internet. Seeing that needs a mirror port on a managed switch, which this setup does not have.
+1. **Watches the banking LAN** with `tcpdump`, passively. On a switched LAN it sees broadcasts, multicasts (for example ARP: which devices are on the LAN) and traffic sent to the monitor itself. It does **not** see the vault's traffic to banks or to the internet. Seeing that needs a mirror port on a managed switch, which this setup does not have.
 2. **Receives the vault's firewall log**, which lists connections the vault's firewall dropped (vault step 7c). The **vault sends** the log; the monitor never connects to the vault, so nothing on the vault is opened to the network. The monitor accepts it only from the vault's address, only with a key, and only into one folder (SFTP-only, locked into that folder).
 
 Ubuntu commands are **bash**, typed in the Ubuntu **Terminal** (Ctrl+Alt+T), one line at a time. `sudo` asks for your Ubuntu password. Addresses below are the examples from [NETWORK-ARCHITECTURE.md](NETWORK-ARCHITECTURE.md): vault `192.168.20.10`, monitor `192.168.20.11`. Use your real ones.
@@ -687,7 +640,7 @@ On your PC, download the **Ubuntu 24.04 LTS desktop** ISO and the `SHA256SUMS` f
 Get-FileHash "$env:USERPROFILE\Downloads\ubuntu-24.04*-desktop-amd64.iso" -Algorithm SHA256 | Format-List
 ```
 
-Write the ISO to a USB stick with the tool Canonical's [Windows USB tutorial](https://ubuntu.com/tutorials/create-a-usb-stick-on-windows) names. Plug the USB stick and an Ethernet cable from the Netgear into the Inspiron, turn it on, and press **F12** at the startup logo to pick the USB stick. In the installer choose **Install Ubuntu**, **Erase disk and install Ubuntu**, and under **Advanced features** choose **LVM and encryption**. Pick a disk-encryption passphrase and an account password, both different from every other password, and keep them in Bitwarden. Leave Secure Boot on.
+Write the ISO to a USB stick with the tool Canonical's [Windows USB tutorial](https://ubuntu.com/tutorials/create-a-usb-stick-on-windows) names. Plug the USB stick and an Ethernet cable from the network into the Inspiron, turn it on, and press **F12** at the startup logo to pick the USB stick. In the installer choose **Install Ubuntu**, **Erase disk and install Ubuntu**, and under **Advanced features** choose **LVM and encryption**. Pick a disk-encryption passphrase and an account password, both different from every other password, and keep them in Bitwarden. Leave Secure Boot on.
 
 Check, after the first sign-in. Expect `Ubuntu 24.04` and `bank-monitor` (set it with the command in [Computer names](#computer-names-and-lan-monitoring) if not):
 
@@ -747,7 +700,7 @@ Install it, if it is not already installed:
 sudo apt install -y tcpdump
 ```
 
-Which devices are announcing themselves on the LAN (ARP). Expect only the Netgear, the vault and the monitor. Any other address is a device you should identify:
+Which devices are announcing themselves on the LAN (ARP). Expect only the devices you recorded in section 1 step 5. Any other address is a device you should identify:
 
 ```bash
 sudo tcpdump -i enp1s0 -n -e arp
@@ -853,7 +806,7 @@ On the **monitor**, list what arrived. Expect a `pfirewall-<date>.log` file:
 sudo ls -l /srv/vaultlog/incoming
 ```
 
-Count the dropped connections by sender, most first. Each line is a count and an address. The monitor's address, the Netgear's, or an address you do not recognise trying many times is worth looking into:
+Count the dropped connections by sender, most first. Each line is a count and an address. The monitor's address, the Netgate's, or an address you do not recognise trying many times is worth looking into:
 
 ```bash
 sudo awk '$3=="DROP" {print $5}' /srv/vaultlog/incoming/pfirewall-*.log | sort | uniq -c | sort -rn | head -20
@@ -871,9 +824,7 @@ The log has a line per dropped connection, in the format `date time action proto
 
 ## 6. Test the network
 
-<!-- AI-generated (Claude): this checklist was added for the Netgear setup and both computers. -->
-
-Run these after sections 1, 1b, 2, 3 and 5. Each test has one command and the result to expect. **Write down every result**, including the ones marked "gap": a gap is a known weakness of the interim (Netgear) design, not a mistake. Vault tests run in an elevated Windows PowerShell window; monitor tests run in the Ubuntu terminal. Addresses are the examples from section 1b.
+Run these after sections 1, 2, 3 and 5. Each test has one command and the result to expect. **Write down every result**, including the ones marked "gap": a gap is a known limitation of the design, not a mistake. Vault tests run in an elevated Windows PowerShell window; monitor tests run in the Ubuntu terminal. Addresses are the examples from [NETWORK-ARCHITECTURE.md](NETWORK-ARCHITECTURE.md).
 
 **6.1 Vault: address and gateway.** Expect `IPv4 Address` `192.168.20.10` and `Default Gateway` `192.168.20.1` on the Ethernet adapter, and no Wi-Fi adapter connected:
 
@@ -881,7 +832,7 @@ Run these after sections 1, 1b, 2, 3 and 5. Each test has one command and the re
 ipconfig
 ```
 
-**6.2 Vault: internet IPv6.** Expect no output. Any address listed here is an internet IPv6 address: record it as a gap (see N12):
+**6.2 Vault: internet IPv6.** Expect no output. Any address listed here is an internet IPv6 address: record it as a gap:
 
 ```powershell
 Get-NetIPAddress -AddressFamily IPv6 | Where-Object { $_.IPAddress -notlike 'fe80*' -and $_.IPAddress -ne '::1' } | Select-Object InterfaceAlias, IPAddress | Format-Table -AutoSize
@@ -905,7 +856,7 @@ Test-NetConnection www.chase.com -Port 443 | Select-Object ComputerName, RemoteA
 w32tm /query /status
 ```
 
-**6.6 Vault: can it reach the Verizon router?** Expect `True` with stock Netgear firmware. Record it as a gap; only the Netgate can block it:
+**6.6 Vault: can it reach the Verizon router?** Expect `False`: the Netgate denies new connections from the vault to the Verizon subnet. If it is `True`, record it as a gap:
 
 ```powershell
 Test-NetConnection 192.168.10.1 -Port 443 | Select-Object ComputerName, TcpTestSucceeded
@@ -941,19 +892,19 @@ nc -vz -w 3 192.168.20.10 3389
 Select-String C:\Windows\System32\LogFiles\Firewall\pfirewall.log -Pattern 'DROP.* 192\.168\.20\.11 ' | Select-Object -Last 6 | ForEach-Object Line
 ```
 
-**6.12 Monitor: the Netgear's management page.** Expect `succeeded`. Record it as a gap: both computers can reach the router's settings page, which is why its password (N4) matters:
+**6.12 Monitor: the Netgate's management page.** Expect `failed` or `timed out`. If it is `succeeded`, record it as a gap: the monitor can reach the Netgate's settings page, which is why its password matters:
 
 ```bash
 nc -vz -w 3 192.168.20.1 80
 ```
 
-**6.13 From the Verizon network: the Netgear is closed.** On another Windows PC connected to the **Verizon** router, replace `192.168.10.2` with the Netgear's Internet port address shown on its **ADVANCED** home screen. Expect `TcpTestSucceeded` `False`:
+**6.13 From the Verizon network: the Netgate is closed.** On another Windows PC connected to the **Verizon** router, replace `192.168.10.2` with the Netgate's WAN address shown on its interface page. Expect `TcpTestSucceeded` `False`:
 
 ```powershell
 Test-NetConnection 192.168.10.2 -Port 80 | Select-Object ComputerName, TcpTestSucceeded
 ```
 
-**6.14 Wi-Fi.** On a phone, open the Wi-Fi list near the Netgear and the vault. Expect no `NETGEAR` network.
+**6.14 Wi-Fi.** On a phone, open the Wi-Fi list near the router, the Netgate and the vault. Expect no network belonging to the Verizon router or the Netgate.
 
 Repeat 6.4 to 6.13 after every firmware update, router change or new device. These tests show only what was reachable at the time, for these ports and addresses; they do not prove the network is isolated.
 

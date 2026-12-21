@@ -8,7 +8,7 @@ Date started: ____________    Date finished: ____________
 
 ## A. Before you start (on your PC)
 
-- [ ] Have: the T460 (vault), the Inspiron 3500 (monitor), the Netgear WNDR4300v2, three Ethernet cables, two USB sticks, paper and pen, and a phone.
+- [ ] Have: the T460 (vault), the Inspiron 3500 (monitor), the Netgate 1100, three Ethernet cables, two USB sticks, paper and pen, and a phone.
 - [ ] Read [Before you begin](README.md#before-you-begin) and [Network architecture](README.md#network-architecture).
 - [ ] Copy this repository to USB stick 1 for the [setup script](README.md#setup-script-instead-of-typing-the-steps) (first `Copy-Item` command there). Needed only if you use the script.
 - [ ] Download the Ubuntu 24.04 ISO and check its hash ([step 5.1](README.md#step-51-install-ubuntu-2404-lts)). Write it to USB stick 2.
@@ -19,19 +19,13 @@ Date started: ____________    Date finished: ____________
 
 ## C. Verizon router
 
-- [ ] [Section 1](README.md#1-harden-the-verizon-cr1000a), items 1–4: password, LAN `192.168.10.1`, Wi-Fi decisions, UPnP and forwards.
+- [ ] [Section 1](README.md#1-harden-the-verizon-cr1000a), items 1–4: password, LAN `192.168.10.1`, Wi-Fi off, UPnP and forwards. Items 5–6: device roles recorded privately and verified at `mynetworksettings.com`.
 
-## D. Netgear
+## D. Netgate
 
-- [ ] N1 wiring ([section 1b](README.md#1b-set-up-the-netgear-wndr4300v2)): Netgear Internet port to Verizon; vault and monitor to Netgear LAN ports.
-- [ ] N2 sign in.
-- [ ] N3 firmware. Version: ________
-- [ ] N4 administrator password (in Bitwarden later; on paper until then).
-- [ ] N5 router mode (Enable Access Point Mode cleared).
-- [ ] N6 LAN `192.168.20.1`, DHCP `.100`–`.150`, reservation for the vault (`getmac /v`). The monitor's reservation comes in part F, once Ubuntu is installed.
-- [ ] N7 radios and router PIN off. N8 UPnP off. N9 remote management off. N10 no port forwarding.
-- [ ] N11 WAN Setup. N12 IPv6: Disabled offered? ________
-- [ ] N13 backup `.cfg` saved to a USB stick (never to this repository).
+- [ ] Wiring ([network design](NETWORK-ARCHITECTURE.md)): the Netgate's WAN port to a Verizon LAN port; the vault to the Netgate's LAN port. Nothing else on the Netgate's LAN; its LAN is not connected to the Verizon LAN.
+- [ ] Administrator password set (in Bitwarden later; on paper until then). WAN-side management off, UPnP off, no port forwarding, IPv6 handled as in the network design. Firmware version: ________
+- [ ] Configuration backup saved to a USB stick (never to this repository).
 
 ## E. Vault
 
@@ -54,8 +48,8 @@ Date started: ____________    Date finished: ____________
 - [ ] [Step 5.1](README.md#step-51-install-ubuntu-2404-lts) install Ubuntu with disk encryption. Passphrase and password in Bitwarden.
 - [ ] Name `bank-monitor` ([Computer names](README.md#computer-names-and-lan-monitoring)).
 - [ ] [Step 5.2](README.md#step-52-updates) updates. [Step 5.3](README.md#step-53-firewall-and-wired-only) firewall and Wi-Fi off. [Step 5.4](README.md#step-54-find-the-ethernet-adapter) adapter name: ________
-- [ ] Back on the Netgear (N6): reserve `192.168.20.11` for the monitor's MAC address, then restart the monitor.
-- [ ] [Step 5.5](README.md#step-55-watch-the-lan) ARP shows only the Netgear, the vault and the monitor.
+- [ ] Reserve the monitor's address on its router, then restart the monitor.
+- [ ] [Step 5.5](README.md#step-55-watch-the-lan) ARP shows only the devices you recorded.
 - [ ] [Step 5.6](README.md#step-56-let-the-vault-send-its-firewall-log) 5.6a–5.6g on the monitor. Fingerprint: ______________________
 - [ ] 5.6, install the vault's public key from the USB stick on the monitor.
 - [ ] 5.6j on the vault: the fingerprint matches.
@@ -80,5 +74,5 @@ Date started: ____________    Date finished: ____________
 
 ## I. Keep on paper, stored safely
 
-- [ ] BitLocker recovery key. Bitwarden recovery code. The Netgear backup `.cfg` (on USB). The setup script's backup folder name.
-- [ ] Replace the vault before **October 12, 2027** ([Hardware](README.md#hardware)). Plan the Netgear's replacement ([network configurations](NETWORK-ARCHITECTURE.md)).
+- [ ] BitLocker recovery key. Bitwarden recovery code. The Netgate configuration backup (on USB). The setup script's backup folder name.
+- [ ] Replace the vault before **October 12, 2027** ([Hardware](README.md#hardware)). See the [network design](NETWORK-ARCHITECTURE.md) for the gateway.
