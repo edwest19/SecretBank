@@ -2,7 +2,7 @@
 
 <!-- AI-generated (Claude): "Dell" renamed "monitor" (Dell Inspiron 3500, Ubuntu); Ubuntu test command added. -->
 
-The selected plan is to use the **Netgear WNDR4300v2 with stock firmware for now**, with both the monitor (Dell Inspiron 3500, Ubuntu) and the vault (Lenovo T460, Windows 10) on its LAN, then replace it with a Netgate firewall. These are planned configurations, **not a verified deployment**: inspect the actual wiring, modes, firmware, and rules before relying on them.
+**Installed design:** the interim Netgear WNDR4300v2 has been removed. The Verizon CR1000A has three wired connections: `FIOS-STB-01` (`HOME-MONITOR`, Windows 10), `FIOS-CCA-01` (`BANK-MONITOR`, Dell Inspiron 3500, Ubuntu) and a **Netgate 1100** (`BANK-GATE`). The vault (Lenovo T460, `FIOS-CCB-01`, `BANK-VAULT`) is behind the Netgate, so Verizon sees only the Netgate's WAN MAC. The Verizon LAN change to `192.168.10.1/24` has been **applied**, and the owner reports devices reconnected in the pool after a reboot. This is **not a verified deployment**: inspect the actual wiring, modes, firmware, and rules before relying on it. The Netgear sections below are the former interim design, kept for comparison.
 
 ## What zero trust means here
 
@@ -29,9 +29,11 @@ Connect the gateway's **WAN** port to a Verizon LAN port; connect both computers
 
 **Tradeoff:** The monitor and vault share a switched LAN. Their direct traffic normally bypasses the router firewall, and a compromised monitor can attack the vault. Harden both computers and review the vault's Windows firewall rules, but do not claim full isolation. Conversely, the monitor normally sees broadcasts, multicasts and its own traffic, **not** the vault's unicast internet traffic. The [passive monitor](tools/SecretBank.LanWatch/README.md) does not change this or identify updates. Full flow visibility requires a different, explicitly designed observation point, such as a properly configured mirror/TAP or endpoint telemetry.
 
-For all choices, disable UPnP, WAN-side administration, port forwards, port triggering, and DMZ unless a specific requirement has been assessed; use strong unique administrator credentials and apply supported firmware updates. Back up configurations securely before changes. Follow the [Verizon guide](https://scache.vzw.com/content/dam/support/pdf/user_guide/cr1000a-verizon-router-user-guide.pdf) and the [WNDR4300v2 guide](https://www.downloads.netgear.com/files/GDC/WNDR4300v2/WNDR4300v2_UM_23dec2014.pdf) for exact menus. Verizon firewall maximum security can affect outbound services, and placing the gateway behind it introduces double NAT.
+For all choices, disable UPnP, WAN-side administration, port forwards, port triggering, and DMZ unless a specific requirement has been assessed; use strong unique administrator credentials and apply supported firmware updates. Back up configurations securely before changes. Follow the [Verizon guide](https://www.verizon.com/content/dam/verizon/support/consumer/documents/internet/verizon-router_user-guide.pdf) and the [WNDR4300v2 guide](https://www.downloads.netgear.com/files/GDC/WNDR4300v2/WNDR4300v2_UM_23dec2014.pdf) for exact menus. Verizon firewall maximum security can affect outbound services, and placing the gateway behind it introduces double NAT.
 
-## 1. Interim: Netgear with stock firmware
+## 1. Former interim: Netgear with stock firmware
+
+*Removed; the Netgate 1100 is installed instead (see below).*
 
 Use the common diagram in **router mode**, with the Netgear WAN connected to the Verizon LAN and both computers on the Netgear LAN. Do not flash OpenWrt for this configuration. First verify the exact WNDR4300v2 support page, firmware and security-update status with NETGEAR; do not assume the WNDR4300 v1 support page describes v2. If the installed firmware is no longer receiving security updates, replace this gateway rather than treating it as a dependable long-term security boundary.
 
@@ -41,9 +43,9 @@ Configure a distinct LAN subnet, disable wireless if unnecessary, turn off UPnP 
 
 **Limitation:** WAN/LAN separation can reduce unsolicited connections from the Verizon network, but does not separate the monitor from the vault. NAT is not zero trust and the vault may still initiate connections to the Verizon management interface. If the stock firmware cannot explicitly block those flows or enforce IPv6, the two-way policy is **not met**. Record any gaps and use the Netgate configuration for stronger enforcement, subject to verification. No pass/fail claim should be made until the tests below are run.
 
-## 2. Future: Netgate firewall
+## 2. Installed: Netgate firewall
 
-Replace the Netgear with the Netgate: Verizon LAN to Netgate WAN and Netgate LAN to the vault. The monitor's final placement and observation method are **not yet decided**. Putting it on the vault's switched LAN preserves the exposure and visibility limitations above; for stronger separation place it on a separate enforced network and choose a suitable authorized observation point. Use an actively maintained model with at least two Ethernet interfaces and check its actual port assignments. If using VLANs instead of separate physical ports, the switch and all intervening ports must support and correctly enforce VLAN tagging; an ordinary unmanaged switch cannot enforce VLAN separation. Before buying, check the vendor's security-update lifetime, IPv4/IPv6 firewall capabilities, rule ordering, logging, local management protections, and ability to block upstream private networks. Review the network diagram and exact port mapping against the device's documentation.
+The Netgate 1100 has replaced the Netgear: Verizon LAN to Netgate WAN and Netgate LAN to the vault. Its rules below are an objective, **not yet verified**. `BANK-MONITOR` is wired directly to the Verizon router, not behind the Netgate. The monitor's final placement and observation method are **not yet decided**. Putting it on the vault's switched LAN preserves the exposure and visibility limitations above; for stronger separation place it on a separate enforced network and choose a suitable authorized observation point. Use an actively maintained model with at least two Ethernet interfaces and check its actual port assignments. If using VLANs instead of separate physical ports, the switch and all intervening ports must support and correctly enforce VLAN tagging; an ordinary unmanaged switch cannot enforce VLAN separation. Before buying, check the vendor's security-update lifetime, IPv4/IPv6 firewall capabilities, rule ordering, logging, local management protections, and ability to block upstream private networks. Review the network diagram and exact port mapping against the device's documentation.
 
 Configure stateful firewall rules and verify both address families:
 
