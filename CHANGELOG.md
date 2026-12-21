@@ -13,6 +13,8 @@ All notable changes to SecretBank are recorded here. The format follows [Keep a 
 
 ### Changed
 
+- README and `NETWORK-ARCHITECTURE.md` describe the end state only: Verizon section uses `mynetworksettings.com`, a wired-only installation and a role-only device table (`HOME-MONITOR`, `BANK-MONITOR`, `BANK-GATE`, `BANK-VAULT`); the Netgear section was removed.
+
 - README "Hardware" replaces the old ThinkPad bullet: the vault is a Lenovo ThinkPad T460 on Windows 10 22H2 with consumer ESU (to October 12, 2027; replace it before then), and the monitor is a Dell Inspiron 3500 on Ubuntu 24.04 LTS. It adds one check command per step for processor, Windows version, TPM, Secure Boot, virtualization-based security and ESU, and Ubuntu commands for the monitor.
 - Every guide document now says "vault" and "monitor" (or "capture computer" for LanWatch, which needs Windows) instead of "Lenovo" and "Dell". README and LanWatch's README say LanWatch does not run on the Ubuntu monitor. Computer naming has a one-command-per-step vault part and an Ubuntu `hostnamectl` part.
 - `GuideTests` locks the hardware table, the ESU date, and the removal of the old names.

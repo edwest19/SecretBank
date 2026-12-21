@@ -10,7 +10,7 @@ namespace SecretBank.Tests;
 
 /// <summary>
 /// Keeps the guide's documents in step with the owner's hardware (README "Hardware"): the vault is a
-/// Lenovo ThinkPad T460 on Windows 10 22H2 with consumer ESU, the monitor a Dell Inspiron 3500 on Ubuntu.
+/// Lenovo ThinkPad T460 on Windows 10 22H2 with consumer ESU, the monitor a Dell Inspiron 15 3000 on Ubuntu.
 /// </summary>
 [TestClass]
 public sealed class GuideTests
@@ -30,7 +30,7 @@ public sealed class GuideTests
         var readme = ReadRepoFile("README.md");
         StringAssert.Contains(readme, "## Hardware");
         StringAssert.Contains(readme, "| Vault (banking computer) | Lenovo ThinkPad T460");
-        StringAssert.Contains(readme, "| Monitor | Dell Inspiron 3500");
+        StringAssert.Contains(readme, "| Monitor | Dell Inspiron 15 3000");
         StringAssert.Contains(readme, "Ubuntu 24.04 LTS");
         StringAssert.Contains(readme, "`BANK-VAULT`");
         StringAssert.Contains(readme, "`bank-monitor`");
@@ -60,7 +60,7 @@ public sealed class GuideTests
     public void Documents_CallTheWindowsCaptureComputerByRole_NotDell()
     {
         // "Dell" is only allowed where it names the monitor's model, or inside an AI-generated note.
-        var allowed = new Regex(@"Dell Inspiron 3500|<!--.*?-->");
+        var allowed = new Regex(@"Dell Inspiron 15 3000|<!--.*?-->");
         foreach (var document in Documents)
         {
             var lines = ReadRepoFile(document).Split('\n');
@@ -241,7 +241,7 @@ public sealed class GuideTests
         Assert.IsGreaterThan(15, count, "Expected the monitor section's bash blocks.");
     }
 
-    private static string MonitorSection() => ReadmeSection("## 5. The monitor (Ubuntu on the Inspiron 3500)");
+    private static string MonitorSection() => ReadmeSection("## 5. The monitor (Ubuntu on the Inspiron 15 3000)");
 
     private static string ReadmeSection(string heading)
     {
@@ -276,13 +276,13 @@ public sealed class GuideTests
         var checklist = ReadRepoFile("CHECKLIST.md").Replace("\r\n", "\n");
         var required = Enumerable.Range(1, 13).Select(n => $"step-{n}-")
             .Concat(new[] { "step-31-", "step-32-", "step-33-", "step-34-", "step-35-", "step-51-", "step-52-", "step-53-", "step-54-", "step-55-", "step-56-", "step-57-" })
-            .Concat(new[] { "#hardware", "#1-harden-the-verizon-cr1000a", "#1b-set-up-the-netgear-wndr4300v2", "#computer-names-and-lan-monitoring", "#setup-script-instead-of-typing-the-steps", "#4-safe-banking-routine", "#6-test-the-network" });
+            .Concat(new[] { "#hardware", "#1-harden-the-verizon-cr1000a", "#computer-names-and-lan-monitoring", "#setup-script-instead-of-typing-the-steps", "#4-safe-banking-routine", "#6-test-the-network" });
         foreach (var anchor in required)
         {
             StringAssert.Contains(checklist, anchor.StartsWith('#') ? $"(README.md{anchor})" : $"(README.md#{anchor}", $"The checklist does not link {anchor}.");
         }
 
-        foreach (var item in Enumerable.Range(1, 13).Select(n => $"N{n} ").Concat(Enumerable.Range(1, 14).Select(n => $"6.{n} ")))
+        foreach (var item in Enumerable.Range(1, 14).Select(n => $"6.{n} "))
         {
             StringAssert.Contains(checklist, item, $"The checklist does not list {item.Trim()}.");
         }
@@ -305,46 +305,6 @@ public sealed class GuideTests
     }
 
     [TestMethod]
-    public void NetgearSection_HasThirteenStepsInOrder()
-    {
-        var netgear = ReadmeSection("## 1b. Set up the Netgear WNDR4300v2");
-        var last = -1;
-        for (var n = 1; n <= 13; n++)
-        {
-            var at = netgear.IndexOf($"**N{n}. ", StringComparison.Ordinal);
-            Assert.IsGreaterThan(last, at, $"Step N{n} is missing or out of order.");
-            last = at;
-        }
-
-        Assert.DoesNotContain("**N14. ", netgear);
-    }
-
-    [TestMethod]
-    public void NetgearSection_NamesEachMenuFromTheManual_AndTheSafeState()
-    {
-        var netgear = ReadmeSection("## 1b. Set up the Netgear WNDR4300v2");
-        foreach (var text in new[]
-                 {
-                     // Menu paths as written in the WNDR4300v2 user manual (December 2014).
-                     "**ADVANCED > Administration > Firmware Update**", "**ADVANCED > Administration > Set Password**",
-                     "**ADVANCED > Advanced Setup > Wireless AP**", "**ADVANCED > Setup > LAN Setup**",
-                     "**ADVANCED > Advanced Setup > Wireless Settings**", "**ADVANCED > Advanced Setup > UPnP**",
-                     "**ADVANCED > Advanced Setup > Remote Management**", "**ADVANCED > Advanced Setup > Port Forwarding/Port Triggering**",
-                     "**ADVANCED > Setup > WAN Setup**", "**ADVANCED > Advanced Setup > IPv6**", "**ADVANCED > Administration > Backup Settings**",
-                     // The safe state of each setting.
-                     "Make sure **Enable Access Point Mode** is **cleared**", "clear **Enable Wireless Router Radio**",
-                     "clear **Enable Router's PIN**", "clear **Turn UPnP On**", "make sure **Turn Remote Management On** is cleared",
-                     "**Default DMZ Server**: cleared", "**Respond to Ping on Internet Port**: cleared", "**NAT Filtering**: **Secured**",
-                     "lists must be empty", "Never put it in this repository.",
-                 })
-        {
-            StringAssert.Contains(netgear, text);
-        }
-
-        StringAssert.Contains(netgear, "no rule to stop the vault from reaching the Verizon router", "The section must state the stock firmware's limits.");
-    }
-
-    [TestMethod]
     public void TestSection_EachTestHasAnExpectedResult_AndGapsAreNamed()
     {
         var tests = ReadmeSection("## 6. Test the network");
@@ -356,9 +316,9 @@ public sealed class GuideTests
             StringAssert.Contains(paragraphs[i], "Expect", $"Test 6.{i + 1} has no expected result.");
         }
 
-        // The interim design's known weaknesses are recorded as gaps, not passed.
-        StringAssert.Contains(paragraphs[5], "Record it as a gap", "6.6 (vault to Verizon router) must be recorded as a gap.");
-        StringAssert.Contains(paragraphs[11], "Record it as a gap", "6.12 (router management page) must be recorded as a gap.");
+        // A failed expectation is recorded as a gap, not passed.
+        StringAssert.Contains(paragraphs[5], "record it as a gap", "6.6 (vault to Verizon router) must be recorded as a gap.");
+        StringAssert.Contains(paragraphs[11], "record it as a gap", "6.12 (router management page) must be recorded as a gap.");
         StringAssert.Contains(tests, "they do not prove the network is isolated");
     }
 
@@ -369,7 +329,7 @@ public sealed class GuideTests
         Assert.DoesNotContain("New-NetFirewallRule", ReadRepoFile("README.md"), "The guide must not add inbound firewall rules on the vault.");
         Assert.DoesNotContain("Enable-NetFirewallRule", ReadRepoFile("README.md"));
         var monitor = MonitorSection();
-        StringAssert.Contains(monitor, "| sftp -i \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog\" -b - vaultlog@192.168.20.11");
+        StringAssert.Contains(monitor, "| sftp -i \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog\" -b - vaultlog@192.168.10.10");
         StringAssert.Contains(monitor, "Copy-Item \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog.pub\" E:\\");
         Assert.DoesNotContain("Copy-Item \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog\" ", monitor, "Only the public key may leave the vault.");
     }
@@ -388,7 +348,7 @@ public sealed class GuideTests
         }
 
         StringAssert.Contains(monitor, "sudo ufw default deny incoming");
-        StringAssert.Contains(monitor, "sudo ufw allow from 192.168.20.10 to any port 22 proto tcp");
+        StringAssert.Contains(monitor, "sudo ufw allow from 192.168.10.11 to any port 22 proto tcp");
         Assert.DoesNotContain("ufw allow 22", monitor);
         Assert.DoesNotContain("ufw allow ssh", monitor);
         StringAssert.Contains(monitor, "sudo chown root:root /srv/vaultlog");
