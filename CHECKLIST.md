@@ -8,7 +8,7 @@ Date started: ____________    Date finished: ____________
 
 ## A. Before you start (on your PC)
 
-- [ ] Have: the T460 (vault), the Inspiron 3500 (monitor), the Netgate 1100, three Ethernet cables, two USB sticks, paper and pen, and a phone.
+- [ ] Have: the T460 (vault), the Inspiron 15 3000 (monitor), the Netgate 1100, three Ethernet cables, two USB sticks, paper and pen, and a phone.
 - [ ] Read [Before you begin](README.md#before-you-begin) and [Network architecture](README.md#network-architecture).
 - [ ] Copy this repository to USB stick 1 for the [setup script](README.md#setup-script-instead-of-typing-the-steps) (first `Copy-Item` command there). Needed only if you use the script.
 - [ ] Download the Ubuntu 24.04 ISO and check its hash ([step 5.1](README.md#step-51-install-ubuntu-2404-lts)). Write it to USB stick 2.
@@ -48,7 +48,7 @@ Date started: ____________    Date finished: ____________
 - [ ] [Step 5.1](README.md#step-51-install-ubuntu-2404-lts) install Ubuntu with disk encryption. Passphrase and password in Bitwarden.
 - [ ] Name `bank-monitor` ([Computer names](README.md#computer-names-and-lan-monitoring)).
 - [ ] [Step 5.2](README.md#step-52-updates) updates. [Step 5.3](README.md#step-53-firewall-and-wired-only) firewall and Wi-Fi off. [Step 5.4](README.md#step-54-find-the-ethernet-adapter) adapter name: ________
-- [ ] Reserve the monitor's address on its router, then restart the monitor.
+- [ ] Confirm the monitor has `192.168.10.10` and the Netgate WAN has `192.168.10.11` on the Verizon router, then restart the monitor.
 - [ ] [Step 5.5](README.md#step-55-watch-the-lan) ARP shows only the devices you recorded.
 - [ ] [Step 5.6](README.md#step-56-let-the-vault-send-its-firewall-log) 5.6a–5.6g on the monitor. Fingerprint: ______________________
 - [ ] 5.6, install the vault's public key from the USB stick on the monitor.

@@ -10,7 +10,7 @@ A practical, defense-in-depth guide for a dedicated home banking computer using 
 
 ## Network architecture
 
-<!-- AI-generated (Claude): paragraph rewritten to describe the end state only. --> The Verizon CR1000A has three wired connections, named here by role: `HOME-MONITOR` (a Windows 10 computer), `BANK-MONITOR` (the Dell Inspiron 3500 running Ubuntu) and `BANK-GATE` (a **Netgate 1100**). `BANK-VAULT` (the Lenovo T460) sits behind the Netgate, so the Verizon router sees only the Netgate's WAN port and cannot see the vault. See [the network design](NETWORK-ARCHITECTURE.md) for wiring, limitations, firewall policy and verification. The section 6 tests record the observed behavior of this design.
+<!-- AI-generated (Claude): paragraph rewritten to describe the end state only. --> The Verizon CR1000A has three wired connections, named here by role: `HOME-MONITOR` (a Windows 10 computer), `BANK-MONITOR` (the Dell Inspiron 15 3000 running Ubuntu) and `BANK-GATE` (a **Netgate 1100**). `BANK-VAULT` (the Lenovo T460) sits behind the Netgate, so the Verizon router sees only the Netgate's WAN port and cannot see the vault. See [the network design](NETWORK-ARCHITECTURE.md) for wiring, limitations, firewall policy and verification. The section 6 tests record the observed behavior of this design.
 
 ## Hardware
 
@@ -19,7 +19,7 @@ A practical, defense-in-depth guide for a dedicated home banking computer using 
 | Role | Computer | Operating system | Name |
 | --- | --- | --- | --- |
 | Vault (banking computer) | Lenovo ThinkPad T460, Intel Core i5 | Windows 10 22H2 with consumer ESU | `BANK-VAULT` |
-| Monitor | Dell Inspiron 3500, Intel Core i3 | Ubuntu 24.04 LTS | `bank-monitor` |
+| Monitor | Dell Inspiron 15 3000, Intel Core i3 | Ubuntu 24.04 LTS | `bank-monitor` |
 
 **Vault: why Windows 10, and until when.** The T460 shipped with 6th-generation Intel Core i5 processors. Microsoft's [Windows 11 supported Intel processors](https://learn.microsoft.com/en-us/windows-hardware/design/minimum/supported/windows-11-supported-intel-processors) list starts at 8th generation, so the T460 cannot run Windows 11 supported. Do not bypass the check for a banking computer. Windows 10 reached end of support on October 14, 2025. Microsoft's [consumer ESU program](https://www.microsoft.com/en-us/windows/extended-security-updates) gives Windows 10 22H2 personal devices critical and important security updates through **October 12, 2027**. ESU is security updates only, not full support. **Plan to replace the vault with a Windows 11 computer before October 12, 2027.** The [organizational ESU program](https://learn.microsoft.com/en-us/windows/whats-new/extended-security-updates) (to October 10, 2028) is for organization-managed devices, not this one.
 
@@ -75,7 +75,7 @@ Record each result. If a check fails, fix it before continuing, or record it as 
 lscpu | grep 'Model name'; lsb_release -d
 ```
 
-Ubuntu 24.04 LTS is a long-term support release; see Canonical's [release cycle](https://ubuntu.com/about/release-cycle) for its support dates. Setting up the monitor is covered in [section 5](#5-the-monitor-ubuntu-on-the-inspiron-3500).
+Ubuntu 24.04 LTS is a long-term support release; see Canonical's [release cycle](https://ubuntu.com/about/release-cycle) for its support dates. Setting up the monitor is covered in [section 5](#5-the-monitor-ubuntu-on-the-inspiron-15-3000).
 
 ## Before you begin
 
@@ -97,7 +97,7 @@ Connect by Ethernet and open the router's management page at `mynetworksettings.
    | Role | Device | Visible to the Verizon router |
    | --- | --- | --- |
    | `HOME-MONITOR` | Windows 10 computer | Yes |
-   | `BANK-MONITOR` | Dell Inspiron 3500 (Ubuntu) | Yes |
+   | `BANK-MONITOR` | Dell Inspiron 15 3000 (Ubuntu) | Yes |
    | `BANK-GATE` | Netgate 1100 (WAN port) | Yes |
    | `BANK-VAULT` | Lenovo T460, behind `BANK-GATE` | No |
 
@@ -621,16 +621,16 @@ Then restart (step 13) and run every check in sections 2 and 3.
 - Enable account alerts, review transactions, and contact the institution using its official app, website, or the number on your card if something looks wrong. If you suspect compromise, disconnect the vault, contact the affected institutions from a trusted device, and change credentials and revoke sessions using their guidance.
 - Periodically verify updates, firewall profiles and rules, router settings, Edge policies, and account recovery methods.
 
-## 5. The monitor (Ubuntu on the Inspiron 3500)
+## 5. The monitor (Ubuntu on the Inspiron 15 3000)
 
 <!-- AI-generated (Claude): this section was added for the Ubuntu monitor. -->
 
 The monitor does two jobs:
 
-1. **Watches the banking LAN** with `tcpdump`, passively. On a switched LAN it sees broadcasts, multicasts (for example ARP: which devices are on the LAN) and traffic sent to the monitor itself. It does **not** see the vault's traffic to banks or to the internet. Seeing that needs a mirror port on a managed switch, which this setup does not have.
-2. **Receives the vault's firewall log**, which lists connections the vault's firewall dropped (vault step 7c). The **vault sends** the log; the monitor never connects to the vault, so nothing on the vault is opened to the network. The monitor accepts it only from the vault's address, only with a key, and only into one folder (SFTP-only, locked into that folder).
+1. **Watches the Verizon LAN** with `tcpdump`, passively. On a switched LAN it sees broadcasts, multicasts (for example ARP: which devices are on the Verizon LAN) and traffic sent to the monitor itself. It does **not** see the vault's traffic to banks or to the internet. Seeing that needs a mirror port on a managed switch, which this setup does not have.
+2. **Receives the vault's firewall log**, which lists connections the vault's firewall dropped (vault step 7c). The **vault sends** the log; the monitor never connects to the vault, so nothing on the vault is opened to the network. Because the vault is behind the Netgate, its traffic reaches the monitor from the Netgate's WAN address; the Netgate must allow the vault to reach the monitor's TCP port 22 and nothing else on the Verizon LAN. The monitor accepts it only from that address, only with a key, and only into one folder (SFTP-only, locked into that folder).
 
-Ubuntu commands are **bash**, typed in the Ubuntu **Terminal** (Ctrl+Alt+T), one line at a time. `sudo` asks for your Ubuntu password. Addresses below are the examples from [NETWORK-ARCHITECTURE.md](NETWORK-ARCHITECTURE.md): vault `192.168.20.10`, monitor `192.168.20.11`. Use your real ones.
+Ubuntu commands are **bash**, typed in the Ubuntu **Terminal** (Ctrl+Alt+T), one line at a time. `sudo` asks for your Ubuntu password. Addresses below are the examples from [NETWORK-ARCHITECTURE.md](NETWORK-ARCHITECTURE.md): vault `192.168.20.10` (behind the Netgate), monitor `192.168.10.10`, Netgate WAN `192.168.10.11`. The monitor sees the vault's traffic as coming from the Netgate's WAN address.
 
 ### Step 5.1. Install Ubuntu 24.04 LTS
 
@@ -684,7 +684,7 @@ sudo ufw status verbose; nmcli radio
 
 ### Step 5.4. Find the Ethernet adapter
 
-List the adapters. The wired one is the one starting with `en` (for example `enp1s0`) and showing `UP` with a `192.168.20.` address. Use its name wherever this section says `enp1s0`:
+List the adapters. The wired one is the one starting with `en` (for example `enp1s0`) and showing `UP` with a `192.168.10.` address. Use its name wherever this section says `enp1s0`:
 
 ```bash
 ip -br addr
@@ -706,16 +706,16 @@ Which devices are announcing themselves on the LAN (ARP). Expect only the device
 sudo tcpdump -i enp1s0 -n -e arp
 ```
 
-Everything the monitor can see to or from the vault (mostly broadcasts; not the vault's bank traffic):
+Everything the monitor can see to or from the Netgate, which carries the vault's traffic (mostly broadcasts; not the vault's bank traffic):
 
 ```bash
-sudo tcpdump -i enp1s0 -n host 192.168.20.10
+sudo tcpdump -i enp1s0 -n host 192.168.10.11
 ```
 
 Anything trying to connect **to the monitor** (new TCP connections):
 
 ```bash
-sudo tcpdump -i enp1s0 -n 'tcp[tcpflags] & tcp-syn != 0 and tcp[tcpflags] & tcp-ack == 0 and dst host 192.168.20.11'
+sudo tcpdump -i enp1s0 -n 'tcp[tcpflags] & tcp-syn != 0 and tcp[tcpflags] & tcp-ack == 0 and dst host 192.168.10.10'
 ```
 
 ### Step 5.6. Let the vault send its firewall log
@@ -752,10 +752,10 @@ printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLo
 sudo sshd -t && sudo systemctl restart ssh
 ```
 
-5.6f. Allow SSH only from the vault:
+5.6f. Allow SSH only from the Netgate's WAN address (the vault's traffic arrives from it):
 
 ```bash
-sudo ufw allow from 192.168.20.10 to any port 22 proto tcp
+sudo ufw allow from 192.168.10.11 to any port 22 proto tcp
 ```
 
 5.6g. Show the monitor's SSH fingerprint, and write it down for 5.6j:
@@ -789,7 +789,7 @@ On the **vault**:
 5.6j. Connect once to accept the monitor's fingerprint. Answer `yes` **only if** it matches the one from 5.6g, then type `bye`:
 
 ```powershell
-sftp -i "$env:USERPROFILE\.ssh\secretbank_vaultlog" vaultlog@192.168.20.11
+sftp -i "$env:USERPROFILE\.ssh\secretbank_vaultlog" vaultlog@192.168.10.10
 ```
 
 ### Step 5.7. Send and read the log (weekly, and whenever something looks wrong)
@@ -797,7 +797,7 @@ sftp -i "$env:USERPROFILE\.ssh\secretbank_vaultlog" vaultlog@192.168.20.11
 On the **vault**, in an elevated Windows PowerShell window, copy the log (the firewall keeps it open, so it is read first) and send it. Enter the key's passphrase when asked:
 
 ```powershell
-$f = "$env:TEMP\pfirewall-$(Get-Date -Format yyyyMMdd-HHmm).log"; Get-Content C:\Windows\System32\LogFiles\Firewall\pfirewall.log | Set-Content -Encoding ascii $f; "put `"$($f.Replace('\', '/'))`" incoming/" | sftp -i "$env:USERPROFILE\.ssh\secretbank_vaultlog" -b - vaultlog@192.168.20.11; Remove-Item $f
+$f = "$env:TEMP\pfirewall-$(Get-Date -Format yyyyMMdd-HHmm).log"; Get-Content C:\Windows\System32\LogFiles\Firewall\pfirewall.log | Set-Content -Encoding ascii $f; "put `"$($f.Replace('\', '/'))`" incoming/" | sftp -i "$env:USERPROFILE\.ssh\secretbank_vaultlog" -b - vaultlog@192.168.10.10; Remove-Item $f
 ```
 
 On the **monitor**, list what arrived. Expect a `pfirewall-<date>.log` file:
@@ -862,46 +862,46 @@ w32tm /query /status
 Test-NetConnection 192.168.10.1 -Port 443 | Select-Object ComputerName, TcpTestSucceeded
 ```
 
-**6.7 Vault: the monitor's SSH port.** Expect `True` (section 5 allows only the vault):
+**6.7 Vault: the monitor's SSH port.** Expect `True` (the Netgate allows this one flow and section 5 allows only the Netgate's address):
 
 ```powershell
-Test-NetConnection 192.168.20.11 -Port 22 | Select-Object ComputerName, TcpTestSucceeded
+Test-NetConnection 192.168.10.10 -Port 22 | Select-Object ComputerName, TcpTestSucceeded
 ```
 
-**6.8 Monitor: address and gateway.** Expect `192.168.20.11` on `enp1s0` and `default via 192.168.20.1`:
+**6.8 Monitor: address and gateway.** Expect `192.168.10.10` on `enp1s0` and `default via 192.168.10.1`:
 
 ```bash
 ip -br addr; ip route
 ```
 
-**6.9 Monitor: the vault refuses file sharing.** If `nc` is missing, install it first with `sudo apt install -y netcat-openbsd`. Expect `timed out` or `failed`, never `succeeded`:
+**6.9 Monitor: the vault is not reachable for file sharing.** If `nc` is missing, install it first with `sudo apt install -y netcat-openbsd`. Expect `timed out` or `failed`, never `succeeded`:
 
 ```bash
 nc -vz -w 3 192.168.20.10 445
 ```
 
-**6.10 Monitor: the vault refuses Remote Desktop.** Expect `timed out` or `failed`:
+**6.10 Monitor: the vault is not reachable for Remote Desktop.** Expect `timed out` or `failed`:
 
 ```bash
 nc -vz -w 3 192.168.20.10 3389
 ```
 
-**6.11 Vault: the firewall logged 6.9 and 6.10.** Expect `DROP` lines from `192.168.20.11` to ports `445` and `3389`:
+**6.11 Vault: nothing from the monitor arrived.** Expect no output (the monitor's tests in 6.9 and 6.10 never reached the vault):
 
 ```powershell
-Select-String C:\Windows\System32\LogFiles\Firewall\pfirewall.log -Pattern 'DROP.* 192\.168\.20\.11 ' | Select-Object -Last 6 | ForEach-Object Line
+Select-String C:\Windows\System32\LogFiles\Firewall\pfirewall.log -Pattern '192\.168\.10\.10 ' | Select-Object -Last 6 | ForEach-Object Line
 ```
 
-**6.12 Monitor: the Netgate's management page.** Expect `failed` or `timed out`. If it is `succeeded`, record it as a gap: the monitor can reach the Netgate's settings page, which is why its password matters:
+**6.12 Monitor: the Netgate's management page.** The monitor can address the Netgate only on its WAN side. Expect `failed` or `timed out`. If it is `succeeded`, record it as a gap: WAN-side management is reachable, which is why the Netgate's password matters:
 
 ```bash
-nc -vz -w 3 192.168.20.1 80
+nc -vz -w 3 192.168.10.11 443
 ```
 
-**6.13 From the Verizon network: the Netgate is closed.** On another Windows PC connected to the **Verizon** router, replace `192.168.10.2` with the Netgate's WAN address shown on its interface page. Expect `TcpTestSucceeded` `False`:
+**6.13 From the Verizon network: the Netgate is closed.** On another Windows PC connected to the **Verizon** router, use the Netgate's WAN address `192.168.10.11`. Expect `TcpTestSucceeded` `False`:
 
 ```powershell
-Test-NetConnection 192.168.10.2 -Port 80 | Select-Object ComputerName, TcpTestSucceeded
+Test-NetConnection 192.168.10.11 -Port 80 | Select-Object ComputerName, TcpTestSucceeded
 ```
 
 **6.14 Wi-Fi.** On a phone, open the Wi-Fi list near the router, the Netgate and the vault. Expect no network belonging to the Verizon router or the Netgate.

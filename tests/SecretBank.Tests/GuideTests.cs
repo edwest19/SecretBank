@@ -10,7 +10,7 @@ namespace SecretBank.Tests;
 
 /// <summary>
 /// Keeps the guide's documents in step with the owner's hardware (README "Hardware"): the vault is a
-/// Lenovo ThinkPad T460 on Windows 10 22H2 with consumer ESU, the monitor a Dell Inspiron 3500 on Ubuntu.
+/// Lenovo ThinkPad T460 on Windows 10 22H2 with consumer ESU, the monitor a Dell Inspiron 15 3000 on Ubuntu.
 /// </summary>
 [TestClass]
 public sealed class GuideTests
@@ -30,7 +30,7 @@ public sealed class GuideTests
         var readme = ReadRepoFile("README.md");
         StringAssert.Contains(readme, "## Hardware");
         StringAssert.Contains(readme, "| Vault (banking computer) | Lenovo ThinkPad T460");
-        StringAssert.Contains(readme, "| Monitor | Dell Inspiron 3500");
+        StringAssert.Contains(readme, "| Monitor | Dell Inspiron 15 3000");
         StringAssert.Contains(readme, "Ubuntu 24.04 LTS");
         StringAssert.Contains(readme, "`BANK-VAULT`");
         StringAssert.Contains(readme, "`bank-monitor`");
@@ -60,7 +60,7 @@ public sealed class GuideTests
     public void Documents_CallTheWindowsCaptureComputerByRole_NotDell()
     {
         // "Dell" is only allowed where it names the monitor's model, or inside an AI-generated note.
-        var allowed = new Regex(@"Dell Inspiron 3500|<!--.*?-->");
+        var allowed = new Regex(@"Dell Inspiron 15 3000|<!--.*?-->");
         foreach (var document in Documents)
         {
             var lines = ReadRepoFile(document).Split('\n');
@@ -241,7 +241,7 @@ public sealed class GuideTests
         Assert.IsGreaterThan(15, count, "Expected the monitor section's bash blocks.");
     }
 
-    private static string MonitorSection() => ReadmeSection("## 5. The monitor (Ubuntu on the Inspiron 3500)");
+    private static string MonitorSection() => ReadmeSection("## 5. The monitor (Ubuntu on the Inspiron 15 3000)");
 
     private static string ReadmeSection(string heading)
     {
@@ -329,7 +329,7 @@ public sealed class GuideTests
         Assert.DoesNotContain("New-NetFirewallRule", ReadRepoFile("README.md"), "The guide must not add inbound firewall rules on the vault.");
         Assert.DoesNotContain("Enable-NetFirewallRule", ReadRepoFile("README.md"));
         var monitor = MonitorSection();
-        StringAssert.Contains(monitor, "| sftp -i \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog\" -b - vaultlog@192.168.20.11");
+        StringAssert.Contains(monitor, "| sftp -i \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog\" -b - vaultlog@192.168.10.10");
         StringAssert.Contains(monitor, "Copy-Item \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog.pub\" E:\\");
         Assert.DoesNotContain("Copy-Item \"$env:USERPROFILE\\.ssh\\secretbank_vaultlog\" ", monitor, "Only the public key may leave the vault.");
     }
@@ -348,7 +348,7 @@ public sealed class GuideTests
         }
 
         StringAssert.Contains(monitor, "sudo ufw default deny incoming");
-        StringAssert.Contains(monitor, "sudo ufw allow from 192.168.20.10 to any port 22 proto tcp");
+        StringAssert.Contains(monitor, "sudo ufw allow from 192.168.10.11 to any port 22 proto tcp");
         Assert.DoesNotContain("ufw allow 22", monitor);
         Assert.DoesNotContain("ufw allow ssh", monitor);
         StringAssert.Contains(monitor, "sudo chown root:root /srv/vaultlog");
