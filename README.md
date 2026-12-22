@@ -43,13 +43,13 @@ A practical, defense-in-depth guide for a dedicated home banking computer using 
    Get-Tpm | Select-Object TpmPresent, TpmReady, ManufacturerIdTxt
    ```
 
-4. TPM version. Expect `SpecVersion` beginning `2.0`. If it begins `1.2`, the T460's firmware setup may offer a TPM 2.0 setting; changing it clears the TPM, so do it **before** turning on BitLocker:
+4. TPM version. Expect `SpecVersion` beginning `2.0`. If it begins `1.2`, the T460's firmware setup may offer a TPM 2.0 setting; changing it clears the TPM, so do it **before** turning on BitLocker. BitLocker with TPM 2.0 needs native UEFI boot: in legacy (CSM) mode, `Enable-BitLocker` fails with `0x80284001`, so complete check 5 first:
 
    ```powershell
    Get-CimInstance -Namespace root\cimv2\security\microsofttpm -ClassName Win32_Tpm | Select-Object SpecVersion
    ```
 
-5. Secure Boot. Expect `True`. `False` means Secure Boot is off in the firmware setup; an error means the PC is in legacy BIOS mode:
+5. Secure Boot. Expect `True`. `False` means Secure Boot is off in the firmware setup, or the firmware is in Setup Mode with no Platform Key (the setup screen can show Secure Boot enabled while Windows reports `False`); install the factory keys in the firmware's Secure Boot menu. An error means the PC is in legacy BIOS mode: with an MBR disk, `mbr2gpt /validate /disk:0 /allowFullOS` checks it can be converted, `mbr2gpt /convert /disk:0 /allowFullOS` converts it, and the firmware must then be set to UEFI only with CSM off. The conversion cannot be undone, so back up first:
 
    ```powershell
    Confirm-SecureBootUEFI
@@ -214,7 +214,7 @@ Undo: `Remove-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Poli
 
 ### Step 4. BitLocker drive encryption
 
-BitLocker needs **Windows 10 Pro** (Hardware check 2 shows `EditionID` `Professional`) and a ready TPM (Hardware checks 3 and 4). Windows 10 Home does not include it. Encrypt **after** any TPM 2.0 firmware change.
+BitLocker needs **Windows 10 Pro** (Hardware check 2 shows `EditionID` `Professional`) and a ready TPM 2.0 (Hardware checks 3 and 4) with Secure Boot on (Hardware check 5). Windows 10 Home does not include it. Encrypt **after** any firmware change: changing the firmware later asks for the recovery password.
 
 4a. Add a recovery password:
 
@@ -231,10 +231,10 @@ Add-BitLockerKeyProtector -MountPoint 'C:' -RecoveryPasswordProtector
 4c. Turn on encryption, unlocked by the TPM. Windows may ask for a restart to test the TPM first:
 
 ```powershell
-Enable-BitLocker -MountPoint 'C:' -EncryptionMethod XtsAes256 -UsedSpaceOnly -TpmProtector
+Enable-BitLocker -MountPoint 'C:' -EncryptionMethod XtsAes128 -UsedSpaceOnly -TpmProtector
 ```
 
-Check, after the restart. Expect `VolumeStatus` `FullyEncrypted` (or `EncryptionInProgress` with a rising percentage), `ProtectionStatus` `On`, `EncryptionMethod` `XtsAes256`, and both `Tpm` and `RecoveryPassword` protectors:
+Check, after the restart. Expect `VolumeStatus` `FullyEncrypted` (or `EncryptionInProgress` with a rising percentage), `ProtectionStatus` `On`, `EncryptionMethod` `XtsAes128` (the Windows 10 default), and both `Tpm` and `RecoveryPassword` protectors:
 
 ```powershell
 Get-BitLockerVolume -MountPoint 'C:' | Select-Object VolumeStatus, EncryptionPercentage, ProtectionStatus, EncryptionMethod, KeyProtector
