@@ -2,7 +2,7 @@
 
 <!-- AI-generated (Claude): "Dell" renamed "monitor" (Dell Inspiron 15 3000, Ubuntu); Ubuntu test command added. -->
 
-**Design:** the Verizon CR1000A (`192.168.10.1/24`) has three wired connections: `HOME-MONITOR` (Windows 10), `BANK-MONITOR` (Dell Inspiron 15 3000, Ubuntu) and `BANK-GATE` (a **Netgate 1100**, WAN `192.168.10.11`). `BANK-MONITOR` is `192.168.10.10`. `BANK-VAULT` (Lenovo T460) is behind the Netgate, so the Verizon router sees only the Netgate's WAN port. Inspect the actual wiring, modes, firmware and rules, and run the tests below, before relying on it.
+**Design:** the Verizon CR1000A (`192.168.10.1/24`) has three wired connections: `HOME-MONITOR` (Dell XPS 8300, Windows 10), `BANK-MONITOR` (Dell Inspiron 15 3000, Ubuntu) and `BANK-GATE` (a **Netgate 1100**, WAN `192.168.10.11`). `BANK-MONITOR` is `192.168.10.10`. `BANK-VAULT` (Lenovo T460) is behind the Netgate, so the Verizon router sees only the Netgate's WAN port. Inspect the actual wiring, modes, firmware and rules, and run the tests below, before relying on it.
 
 ## What zero trust means here
 
@@ -17,7 +17,7 @@ Internet / ONT
     |
 Verizon CR1000A: 192.168.10.1/24
     |
-    +-- HOME-MONITOR (wired)
+    +-- HOME-MONITOR (wired, Dell XPS 8300, Windows 10)
     +-- BANK-MONITOR: 192.168.10.10 (wired, Ubuntu)
     +-- BANK-GATE (Netgate 1100): WAN 192.168.10.11
             LAN 192.168.20.1/24

@@ -59,8 +59,8 @@ public sealed class GuideTests
     [TestMethod]
     public void Documents_CallTheWindowsCaptureComputerByRole_NotDell()
     {
-        // "Dell" is only allowed where it names the monitor's model, or inside an AI-generated note.
-        var allowed = new Regex(@"Dell Inspiron 15 3000|<!--.*?-->");
+        // "Dell" is only allowed where it names the monitor's model or the home monitor's model, or inside an AI-generated note.
+        var allowed = new Regex(@"Dell Inspiron 15 3000|Dell XPS 8300|<!--.*?-->");
         foreach (var document in Documents)
         {
             var lines = ReadRepoFile(document).Split('\n');
