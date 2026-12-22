@@ -781,7 +781,11 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 On the **vault**, in the elevated Windows PowerShell window (do this **before** vault step 11, while USB drives still work):
 
-5.6h. Create a key for sending the log. Choose a passphrase when asked:
+5.6h. Create the `.ssh` folder if it does not exist, then a key for sending the log. Choose a passphrase when asked:
+
+```powershell
+if (-not (Test-Path "$env:USERPROFILE\.ssh")) { New-Item -ItemType Directory "$env:USERPROFILE\.ssh" | Out-Null }
+```
 
 ```powershell
 ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\secretbank_vaultlog" -C 'BANK-VAULT firewall log'
