@@ -10,7 +10,21 @@ A practical, defense-in-depth guide for a dedicated home banking computer using 
 
 ## Network architecture
 
-<!-- AI-generated (Claude): paragraph rewritten to describe the end state only. --> The Verizon CR1000A has three wired connections, named here by role: `HOME-MONITOR` (a Windows 10 computer), `BANK-MONITOR` (the Dell Inspiron 15 3000 running Ubuntu) and `BANK-GATE` (a **Netgate 1100**). `BANK-VAULT` (the Lenovo T460) sits behind the Netgate, so the Verizon router sees only the Netgate's WAN port and cannot see the vault. See [the network design](NETWORK-ARCHITECTURE.md) for wiring, limitations, firewall policy and verification. The section 6 tests record the observed behavior of this design.
+<!-- AI-generated (Claude): paragraph rewritten to describe the end state only. --> The Verizon CR1000A has three wired connections, named here by role: `HOME-MONITOR` (a Windows 10 computer), `BANK-MONITOR` (the Dell Inspiron 15 3000 running Ubuntu) and `BANK-GATE` (a **Netgate 1100**). `BANK-VAULT` (the Lenovo T460) sits behind the Netgate, so the Verizon router sees only the Netgate's WAN port and cannot see the vault. Five devices make up the network:
+
+```text
+Internet / ONT
+    |
+Verizon CR1000A (192.168.10.1/24)
+    |
+    +-- HOME-MONITOR (Dell XPS 8300, Windows 10)
+    +-- BANK-MONITOR (Dell Inspiron 15 3000, Ubuntu): 192.168.10.10
+    +-- BANK-GATE (Netgate 1100): WAN 192.168.10.11
+            |
+            +-- BANK-VAULT (Lenovo T460, Windows 10)
+```
+
+See [the network design](NETWORK-ARCHITECTURE.md) for wiring, limitations, firewall policy and verification. The section 6 tests record the observed behavior of this design.
 
 ## Hardware
 
@@ -20,6 +34,7 @@ A practical, defense-in-depth guide for a dedicated home banking computer using 
 | --- | --- | --- | --- |
 | Vault (banking computer) | Lenovo ThinkPad T460, Intel Core i5 | Windows 10 22H2 with consumer ESU | `BANK-VAULT` |
 | Monitor | Dell Inspiron 15 3000, Intel Core i3 | Ubuntu 24.04 LTS | `bank-monitor` |
+| Home monitor | Dell XPS 8300 | Windows 10 | `HOME-MONITOR` |
 
 **Vault: why Windows 10, and until when.** The T460 shipped with 6th-generation Intel Core i5 processors. Microsoft's [Windows 11 supported Intel processors](https://learn.microsoft.com/en-us/windows-hardware/design/minimum/supported/windows-11-supported-intel-processors) list starts at 8th generation, so the T460 cannot run Windows 11 supported. Do not bypass the check for a banking computer. Windows 10 reached end of support on October 14, 2025. Microsoft's [consumer ESU program](https://www.microsoft.com/en-us/windows/extended-security-updates) gives Windows 10 22H2 personal devices critical and important security updates through **October 12, 2027**. ESU is security updates only, not full support. **Plan to replace the vault with a Windows 11 computer before October 12, 2027.** The [organizational ESU program](https://learn.microsoft.com/en-us/windows/whats-new/extended-security-updates) (to October 10, 2028) is for organization-managed devices, not this one.
 
@@ -96,7 +111,7 @@ Connect by Ethernet and open the router's management page at `mynetworksettings.
 
    | Role | Device | Visible to the Verizon router |
    | --- | --- | --- |
-   | `HOME-MONITOR` | Windows 10 computer | Yes |
+   | `HOME-MONITOR` | Dell XPS 8300 (Windows 10) | Yes |
    | `BANK-MONITOR` | Dell Inspiron 15 3000 (Ubuntu) | Yes |
    | `BANK-GATE` | Netgate 1100 (WAN port) | Yes |
    | `BANK-VAULT` | Lenovo T460, behind `BANK-GATE` | No |
@@ -396,7 +411,7 @@ Check. Expect `1`; after a restart, a plugged-in USB drive should refuse to open
 Start-Process ms-settings:windowsupdate
 ```
 
-12b. Check the T460's firmware (BIOS) version and date. Compare it with the newest one on the Lenovo support site (support.lenovo.com) for the ThinkPad T460, using another computer; install firmware only from that site:
+12b. Check the T460's firmware (BIOS) version and date. Compare it with the newest one on the Lenovo support site (support.lenovo.com) for the ThinkPad T460, using another computer; install firmware only from that site. Drivers are updated with **Lenovo Service Bridge** for the T460 from the same site, so run it and the BIOS check after each major Windows update:
 
 ```powershell
 Get-CimInstance Win32_BIOS | Select-Object SMBIOSBIOSVersion, ReleaseDate
