@@ -825,16 +825,16 @@ On the **monitor**, list what arrived. Expect a `pfirewall-<date>.log` file:
 sudo ls -l /srv/vaultlog/incoming
 ```
 
-Count the dropped connections by sender, most first. Each line is a count and an address. The monitor's address, the Netgate's, or an address you do not recognise trying many times is worth looking into:
+Count the dropped connections by sender, most first. The folder is readable only by `vaultlog` and root, so the `sh -c` makes root expand the `*`. Each line is a count and an address. The monitor's address, the Netgate's, or an address you do not recognise trying many times is worth looking into:
 
 ```bash
-sudo awk '$3=="DROP" {print $5}' /srv/vaultlog/incoming/pfirewall-*.log | sort | uniq -c | sort -rn | head -20
+sudo sh -c 'cat /srv/vaultlog/incoming/pfirewall-*.log' | awk '$3=="DROP" {print $5}' | sort | uniq -c | sort -rn | head -20
 ```
 
 Show the most recent dropped connections: date, time, protocol, from, to, and port:
 
 ```bash
-sudo awk '$3=="DROP" {print $1, $2, $4, $5, "->", $6, "port", $8}' /srv/vaultlog/incoming/pfirewall-*.log | tail -40
+sudo sh -c 'cat /srv/vaultlog/incoming/pfirewall-*.log' | awk '$3=="DROP" {print $1, $2, $4, $5, "->", $6, "port", $8}' | tail -40
 ```
 
 The log has a line per dropped connection, in the format `date time action protocol src-ip dst-ip src-port dst-port ...`. A dropped connection was **blocked**, so it is not a break-in; a steady stream from one address on the banking LAN is something to find out about. The log holds at most 16 MB (vault step 7c), then Windows starts it again. Delete old copies from the monitor when you no longer need them: `sudo rm /srv/vaultlog/incoming/pfirewall-<date>.log`.
