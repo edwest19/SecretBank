@@ -813,7 +813,25 @@ sftp -i "$env:USERPROFILE\.ssh\secretbank_vaultlog" vaultlog@192.168.10.10
 
 ### Step 5.7. Send and read the log (weekly, and whenever something looks wrong)
 
-On the **vault**, in an elevated Windows PowerShell window, copy the log (the firewall keeps it open, so it is read first) and send it. Enter the key's passphrase when asked:
+The upload runs `sftp` in batch mode, which cannot ask for the key's passphrase, so the key is loaded into the Windows `ssh-agent` first. On the **vault**, in an elevated Windows PowerShell window, start the agent (once):
+
+```powershell
+Set-Service ssh-agent -StartupType Manual; Start-Service ssh-agent
+```
+
+Load the key and type its passphrase (after each restart of the vault):
+
+```powershell
+ssh-add "$env:USERPROFILE\.ssh\secretbank_vaultlog"
+```
+
+Check that the key is loaded. The output names `BANK-VAULT firewall log`:
+
+```powershell
+ssh-add -l
+```
+
+Copy the log (the firewall keeps it open, so it is read first) and send it:
 
 ```powershell
 $f = "$env:TEMP\pfirewall-$(Get-Date -Format yyyyMMdd-HHmm).log"; Get-Content C:\Windows\System32\LogFiles\Firewall\pfirewall.log | Set-Content -Encoding ascii $f; "put `"$($f.Replace('\', '/'))`" incoming/" | sftp -i "$env:USERPROFILE\.ssh\secretbank_vaultlog" -b - vaultlog@192.168.10.10; Remove-Item $f
