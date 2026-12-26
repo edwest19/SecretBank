@@ -500,8 +500,10 @@ $k = 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge\URLBl
 3.3c. Allow the four banks, Bitwarden, the Edge Add-ons site and Edge's own pages. Each entry also allows its subdomains (see [filter formats](https://learn.microsoft.com/en-us/deployedge/edge-learnmmore-url-list-filter-format)); Microsoft advises against blocking `edge://` pages:
 
 ```powershell
-$k = 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge\URLAllowlist'; if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; $i = 0; foreach ($u in 'chase.com', 'schwab.com', 'paypal.com', 'americanexpress.com', 'bitwarden.com', 'microsoftedge.microsoft.com', 'edge://*') { $i++; Set-ItemProperty $k "$i" $u }
+$k = 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge\URLAllowlist'; if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }; $i = 0; foreach ($u in 'chase.com', 'schwab.com', 'paypal.com', 'americanexpress.com', 'bitwarden.com', 'microsoftedge.microsoft.com', 'edge://*', 'google.com/recaptcha', 'gstatic.com/recaptcha', 'paypalobjects.com', 'hcaptcha.com', 'arkoselabs.com', 'recaptcha.net') { $i++; Set-ItemProperty $k "$i" $u }
 ```
+
+Entries 8 to 13 were added so PayPal sign-in works. PayPal's sign-in security check uses PayPal's asset domain (`paypalobjects.com`) and third-party captcha providers (Google reCAPTCHA, hCaptcha, Arkose Labs). Without them the check failed at `https://www.paypal.com/signin/v4`; with all six added, sign-in worked. They were not tested one at a time, so this guide does not claim which are strictly required. The Google and gstatic entries are limited to the `/recaptcha` path. Add further domains only after confirming with the institution. These are broad exceptions and each widens the attack surface, so remove any that prove unnecessary.
 
 3.3d. Block every extension except Bitwarden:
 
@@ -515,7 +517,7 @@ $k = 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge'; if 
 $k = 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge'; Set-ItemProperty $k DeveloperToolsAvailability 2; Set-ItemProperty $k BrowserSignin 0; Set-ItemProperty $k DownloadRestrictions 1
 ```
 
-Check. Expect `DeveloperToolsAvailability` `2`, `BrowserSignin` `0`, `DownloadRestrictions` `1`, and four subkeys: `ExtensionInstallAllowlist` (the Bitwarden ID), `ExtensionInstallBlocklist` (`*`), `URLAllowlist` (the seven entries) and `URLBlocklist` (`*`):
+Check. Expect `DeveloperToolsAvailability` `2`, `BrowserSignin` `0`, `DownloadRestrictions` `1`, and four subkeys: `ExtensionInstallAllowlist` (the Bitwarden ID), `ExtensionInstallBlocklist` (`*`), `URLAllowlist` (the thirteen entries) and `URLBlocklist` (`*`):
 
 ```powershell
 Get-ItemProperty 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge' | Select-Object DeveloperToolsAvailability, BrowserSignin, DownloadRestrictions | Format-Table -AutoSize; Get-ChildItem 'Registry::HKEY_USERS\SecretBankBank\Software\Policies\Microsoft\Edge' | Format-Table -AutoSize
@@ -543,6 +545,8 @@ New-ItemProperty 'HKCU:\Software\Policies\Microsoft\Edge' -Name SecretBankWriteT
 ```
 
 **If a bank page breaks:** banks sometimes sign you in or show statements from another domain. When Edge says a page is blocked, note the domain. Add it to `URLAllowlist` (repeat 3.3a, add it as the next number with `Set-ItemProperty`, then 3.3f) **only after you confirm with the bank** that the domain is theirs. Never add a domain because a page or email asks you to.
+
+Edge blocks subresources (scripts, images, frames) that URL policy disallows **silently**: there is no message, and developer tools are disabled. A page that fails or hangs with no visible block page usually has a blocked subresource, such as a security check. Also, the policy must be written to the **Bank** account's registry hive (`HKEY_USERS\SecretBankBank`, or the Bank user's own `HKCU`), not the administrator account's `HKCU`; entries written there do not affect Bank.
 
 ### Step 3.5. Bitwarden
 

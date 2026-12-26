@@ -6,6 +6,7 @@ All notable changes to SecretBank are recorded here. The format follows [Keep a 
 
 ### Added
 
+- Bank Edge allowlist entries 8 to 13 (`google.com/recaptcha`, `gstatic.com/recaptcha`, `paypalobjects.com`, `hcaptcha.com`, `arkoselabs.com`, `recaptcha.net`) so PayPal sign-in's security check works, with README notes on silent subresource blocking and the Bank hive.
 - `CLAUDE.md`, `LICENSE` (MIT), this changelog, and the AI-reader note at the top of `README.md`.
 - `SecretBank.slnx`, `Directory.Build.props` (version `0.1.0`) and `global.json`.
 - `tests/SecretBank.Tests`, an MSTest project. It holds every check from the old console test program, and `RepositoryRulesTests`: Microsoft packages only, no network API in the tools, LanWatch opens the adapter without promiscuous mode, scripts download nothing and support `-WhatIf`, scripts parse in Windows PowerShell 5.1, no capture files committed.

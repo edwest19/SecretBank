@@ -156,7 +156,7 @@ public sealed class GuideTests
         Assert.DoesNotContain(@"HKLM:\SOFTWARE\Policies\Microsoft\Edge\URLAllowlist", readme);
 
         StringAssert.Contains(readme,
-            "foreach ($u in 'chase.com', 'schwab.com', 'paypal.com', 'americanexpress.com', 'bitwarden.com', 'microsoftedge.microsoft.com', 'edge://*')");
+            "foreach ($u in 'chase.com', 'schwab.com', 'paypal.com', 'americanexpress.com', 'bitwarden.com', 'microsoftedge.microsoft.com', 'edge://*', 'google.com/recaptcha', 'gstatic.com/recaptcha', 'paypalobjects.com', 'hcaptcha.com', 'arkoselabs.com', 'recaptcha.net')");
         StringAssert.Contains(readme, "Set-ItemProperty $k DeveloperToolsAvailability 2; Set-ItemProperty $k BrowserSignin 0; Set-ItemProperty $k DownloadRestrictions 1");
     }
 

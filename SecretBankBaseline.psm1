@@ -19,7 +19,7 @@ $script:BitwardenId = 'jbkfoedolllekgbhcbcoahefnbanhhlh'
 $script:BitwardenForce = 'jbkfoedolllekgbhcbcoahefnbanhhlh;https://edge.microsoft.com/extensionwebstorebase/v1/crx'
 
 # The Bank account's Edge allowlist (README step 3.3c).
-$script:BankAllowlist = @('chase.com', 'schwab.com', 'paypal.com', 'americanexpress.com', 'bitwarden.com', 'microsoftedge.microsoft.com', 'edge://*')
+$script:BankAllowlist = @('chase.com', 'schwab.com', 'paypal.com', 'americanexpress.com', 'bitwarden.com', 'microsoftedge.microsoft.com', 'edge://*', 'google.com/recaptcha', 'gstatic.com/recaptcha', 'paypalobjects.com', 'hcaptcha.com', 'arkoselabs.com', 'recaptcha.net')
 
 # Firewall rule groups turned off (README step 7d). English Windows display names.
 $script:FirewallGroups = @('File and Printer Sharing', 'Network Discovery', 'Remote Desktop')

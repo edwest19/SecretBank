@@ -25,7 +25,7 @@ Assert (@(Find $all 'Deny_All' 'RemovableStorageDevices').Count -eq 1) 'Deny_All
 Assert (@(Find $machineOnly 'Deny_All' 'RemovableStorageDevices').Count -eq 0) 'no Deny_All without the switch'
 Assert (@($machineOnly | Where-Object Scope -eq 'Bank').Count -eq 0) 'no Bank settings with -SkipBankEdge'
 $allow = @($all | Where-Object { $_.SubKey -like '*\URLAllowlist' } | Sort-Object { [int]$_.Name } | ForEach-Object Value)
-Assert (($allow -join ',') -eq 'chase.com,schwab.com,paypal.com,americanexpress.com,bitwarden.com,microsoftedge.microsoft.com,edge://*') "Bank allowlist was: $($allow -join ',')"
+Assert (($allow -join ',') -eq 'chase.com,schwab.com,paypal.com,americanexpress.com,bitwarden.com,microsoftedge.microsoft.com,edge://*,google.com/recaptcha,gstatic.com/recaptcha,paypalobjects.com,hcaptcha.com,arkoselabs.com,recaptcha.net') "Bank allowlist was: $($allow -join ',')"
 Assert (@($all | Where-Object { $_.Scope -eq 'Machine' -and $_.SubKey -like '*URL*' }).Count -eq 0) 'no machine-wide URL lists'
 Assert (@(Find $all '1' 'ExtensionInstallForcelist')[0].Value -eq 'jbkfoedolllekgbhcbcoahefnbanhhlh;https://edge.microsoft.com/extensionwebstorebase/v1/crx') 'Bitwarden forcelist'
 Assert (@(Find $all '1' 'ExtensionInstallForcelist')[0].Scope -eq 'Machine') 'Bitwarden forced for every account'
